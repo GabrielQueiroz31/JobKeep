@@ -1,10 +1,10 @@
-# Hirer
+# JobKeep
 
 **Plataforma de recrutamento e seleção web e mobile baseada em compatibilidade profissional.**
 
 ## Sobre o projeto
 
-O Hirer é uma plataforma web e mobile que conecta candidatos e empresas por meio de um sistema de compatibilidade profissional, tornando o processo de recrutamento mais simples, rápido e eficiente.
+O JobKeep é uma plataforma web e mobile que conecta candidatos e empresas por meio de um sistema de compatibilidade profissional, tornando o processo de recrutamento mais simples, rápido e eficiente.
 
 ## Funcionalidades
 
@@ -19,7 +19,7 @@ O Hirer é uma plataforma web e mobile que conecta candidatos e empresas por mei
 
 Facilitar a conexão entre profissionais e empresas, reduzindo dificuldades comuns nos processos seletivos e aproximando candidatos de oportunidades compatíveis com seus perfis.
 
-# Requisitos do Sistema — Hirer
+# Requisitos do Sistema — JobKeep
 
 ## 1. Requisitos Funcionais (RF)
 
@@ -65,8 +65,175 @@ Facilitar a conexão entre profissionais e empresas, reduzindo dificuldades comu
 | RNF14 | A interface deve seguir boas práticas de acessibilidade. |
 | RNF15 | O sistema deve apresentar mensagens claras de erro e confirmação das operações realizadas. |
 
+---
+
+## Der
+
+```mermaid
+erDiagram
+    usuarios {
+        integer id PK
+        varchar nome
+        varchar email UK
+        varchar senha_hash
+        varchar tipo
+        boolean ativo
+        timestamp data_cadastro
+    }
+
+    candidatos {
+        integer usuario_id PK, FK
+        varchar telefone
+        varchar localizacao
+        decimal pretensao_salarial
+        varchar modalidade_preferida
+        text resumo_profissional
+        varchar curriculo_url
+    }
+
+    empresas {
+        integer usuario_id PK, FK
+        varchar nome_fantasia
+        varchar razao_social
+        varchar cnpj UK
+        text descricao
+        varchar website
+        varchar localizacao
+    }
+
+    vagas {
+        integer id PK
+        integer empresa_id FK
+        varchar titulo
+        text descricao
+        decimal salario_minimo
+        decimal salario_maximo
+        varchar modalidade
+        varchar localizacao
+        varchar status
+        timestamp data_publicacao
+    }
+
+    habilidades {
+        integer id PK
+        varchar nome UK
+    }
+
+    candidato_habilidades {
+        integer candidato_id PK, FK
+        integer habilidade_id PK, FK
+        varchar nivel
+    }
+
+    vaga_habilidades {
+        integer vaga_id PK, FK
+        integer habilidade_id PK, FK
+        boolean obrigatoria
+    }
+
+    experiencias {
+        integer id PK
+        integer candidato_id FK
+        varchar cargo
+        varchar empresa_anterior
+        date data_inicio
+        date data_fim
+        text descricao
+    }
+
+    formacoes {
+        integer id PK
+        integer candidato_id FK
+        varchar instituicao
+        varchar curso
+        varchar nivel
+        varchar status
+        date data_inicio
+        date data_conclusao
+    }
+
+    interesses {
+        integer id PK
+        integer candidato_id FK
+        integer vaga_id FK
+        varchar tipo_interessado
+        varchar acao
+        timestamp data_interacao
+    }
+
+    matches {
+        integer id PK
+        integer candidato_id FK
+        integer vaga_id FK
+        varchar status
+        timestamp data_cadastro
+    }
+
+    candidaturas {
+        integer id PK
+        integer match_id FK, UK
+        varchar status
+        text observacao
+        timestamp data_cadastro
+        timestamp data_atualizacao
+    }
+
+    conversas {
+        integer id PK
+        integer match_id FK, UK
+        timestamp data_cadastro
+    }
+
+    mensagens {
+        integer id PK
+        integer conversa_id FK
+        integer remetente_id FK
+        text conteudo
+        timestamp data_envio
+        timestamp data_leitura
+    }
+
+    notificacoes {
+        integer id PK
+        integer usuario_id FK
+        varchar titulo
+        text mensagem
+        varchar tipo
+        boolean lida
+        timestamp data_cadastro
+    }
+
+    usuarios ||--o| candidatos : possui
+    usuarios ||--o| empresas : possui
+
+    empresas ||--o{ vagas : publica
+
+    candidatos ||--o{ candidato_habilidades : possui
+    habilidades ||--o{ candidato_habilidades : identifica
+
+    vagas ||--o{ vaga_habilidades : exige
+    habilidades ||--o{ vaga_habilidades : identifica
+
+    candidatos ||--o{ experiencias : possui
+    candidatos ||--o{ formacoes : possui
+
+    candidatos ||--o{ interesses : demonstra
+    vagas ||--o{ interesses : recebe
+
+    candidatos ||--o{ matches : participa
+    vagas ||--o{ matches : gera
+
+    matches ||--o| candidaturas : origina
+    matches ||--o| conversas : libera
+
+    conversas ||--o{ mensagens : contem
+    usuarios ||--o{ mensagens : envia
+
+    usuarios ||--o{ notificacoes : recebe
+```
+
 ## Prototipagem
 
-O protótipo do Hirer foi desenvolvido utilizando o Google Stitch, contemplando as versões web e mobile da plataforma.
+O protótipo do JobKeep foi desenvolvido utilizando o Google Stitch, contemplando as versões web e mobile da plataforma.
 
-[Hirer - Google Stitch](https://stitch.withgoogle.com/projects/6388832986023546831)
+[JobKeep - Google Stitch](https://stitch.withgoogle.com/projects/6388832986023546831)
