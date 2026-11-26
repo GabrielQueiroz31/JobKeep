@@ -1,198 +1,1000 @@
-# JobKeep
+# JobKeep - Plataforma de Recrutamento e Conexão entre Talentos e Empresas
 
-Plataforma de recrutamento que conecta profissionais e empresas por meio de oportunidades alinhadas a habilidades, experiência e preferências de trabalho.
+O **JobKeep** é uma aplicação web desenvolvida com **React**, **TypeScript** e **Node.js** com foco em aproximar profissionais e empresas por meio de oportunidades alinhadas a habilidades, experiência e preferências de trabalho. O sistema foi criado com o objetivo de tornar o processo de recrutamento mais transparente e eficiente, oferecendo uma interface simples, organizada e responsiva tanto para quem busca uma vaga quanto para quem precisa contratar.
 
-## Escopo desta entrega
+A plataforma permite realizar as operações essenciais de um processo seletivo: cadastro e perfil de candidatos e empresas, publicação e gerenciamento de vagas, recomendação de oportunidades por uma estimativa de compatibilidade, demonstração de interesse, criação de **match** quando o interesse é mútuo, chat entre as partes, acompanhamento de candidaturas e notificações. Os dados são persistidos em um banco **PostgreSQL**, acessado por uma API **Express** protegida por autenticação **JWT**.
 
-Esta etapa contempla **a versão web**. O aplicativo mobile em Flutter não faz parte do escopo atual. A aplicação web é responsiva para funcionar em diferentes larguras de navegador.
+> **Escopo desta entrega:** esta etapa contempla a **versão web**. O aplicativo mobile em Flutter não faz parte do escopo atual; a aplicação web é responsiva para funcionar em diferentes larguras de navegador.
 
-O sistema usa React e TypeScript no frontend, uma API Node.js/Express e PostgreSQL para persistir contas, perfis, vagas, interesses, candidaturas, matches, mensagens e notificações. A senha do PostgreSQL permanece no `.env` local, e as senhas de contas são armazenadas com hash bcrypt.
+---
 
-## Funcionalidades
+## Como Executar o Projeto Localmente
 
-- Contas distintas para candidatos, empresas e administradores.
-- Login, logout e recuperação de senha demonstrativa.
-- Perfil profissional com habilidades, experiências, formação, currículo PDF, pretensão salarial e preferências.
-- Perfil empresarial e gerenciamento completo de vagas.
-- Busca e filtros por localização, área, modalidade e faixa salarial.
-- Recomendações ordenadas por uma estimativa de compatibilidade. A tela mostra a contribuição de habilidades, experiência, formação, salário e preferências.
-- Interesse e recusa de vagas; o interesse cria uma candidatura.
-- Interesse mútuo entre candidato e empresa cria um match e libera o chat.
-- Acompanhamento de status das candidaturas e notificações.
-- Configurações de conta, exportação dos dados de perfil e exclusão da conta.
-- Painel administrativo para visualizar, ativar/desativar e remover contas, gerenciar vagas e restaurar os dados de demonstração.
+Para rodar este projeto na sua máquina, será necessário ter instalado o **Node.js** (com o npm) e o banco de dados **PostgreSQL**. O frontend e a API são executados em dois processos separados.
 
-A recuperação de senha é uma simulação: não envia e-mail. A compatibilidade também é uma estimativa demonstrativa, não um modelo de seleção de produção.
+### Pré-Requisitos 
+* **Node.js** (v20.19 ou superior, ou v22.12 ou superior) e **npm**.
+* **PostgreSQL** (v13 ou superior, pois o esquema utiliza `gen_random_uuid()`) instalado e a rodar na porta `5432` (padrão).
+* **Git** instalado na máquina.
 
-## Tecnologias
+### Passo 1: Clonar o Repositório
 
-- Frontend: React, TypeScript, Vite, Tailwind CSS, React Router e Lucide React.
-- API: Node.js e Express.
-- Banco de dados: PostgreSQL, acessado pelo pacote `pg`.
-- Autenticação: bcrypt para hash de senhas e JWT para sessão.
+Abra o terminal e execute:
+```bash
+# Clone este repositório
+git clone https://github.com/<seu-usuario>/JobKeep.git
 
-## Executar localmente
+# Acesse a pasta do projeto
+cd JobKeep
+```
 
-### Pré-requisitos
+### Passo 2: Criar o Banco de Dados
 
-- Node.js e npm.
-- PostgreSQL em execução.
-- Banco `jobkeep` criado no PostgreSQL local. Configuração padrão: host `127.0.0.1`, porta `5432` e usuário `postgres`.
+Diferente de um projeto com dump, o JobKeep cria a estrutura das tabelas por **migração** (`server/schema.sql`, executada pelo script `npm run db:migrate`). Nesta etapa só é necessário criar o banco vazio no PostgreSQL:
 
-### Instalar e configurar
+* 1 - Abra o terminal (Prompt de Comando, PowerShell ou Terminal).
 
-1. Na raiz do projeto, crie `.env` a partir do exemplo:
+* 2 - Conecte-se ao PostgreSQL usando o seu usuário principal (geralmente `postgres`): 
+```
+psql -U postgres
+```
+* 3 - Crie o banco de dados. Se ele já existir de testes anteriores e você quiser recomeçar do zero, apague-o antes (**atenção: isso remove todos os dados**). Dentro do terminal interativo do `psql`, digite:
+```
+DROP DATABASE IF EXISTS jobkeep;
+CREATE DATABASE jobkeep;
+\q
+```
 
-   ```powershell
-   Copy-Item .env.example .env
-   ```
+### Passo 3: Configurar as Variáveis de Ambiente e Instalar as Dependências
 
-2. Abra `.env` e informe em `PGPASSWORD` a senha do usuário PostgreSQL. Substitua também `JWT_SECRET` por uma chave aleatória. Por exemplo, no terminal:
-
-   ```powershell
-   node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"
-   ```
-
-   O `.env` é local e ignorado pelo Git. Não cole a senha no código nem a envie em mensagens.
-
-3. Instale as dependências:
-
-   ```powershell
-   npm install
-   ```
-
-4. Crie ou atualize as tabelas do banco:
-
-   ```powershell
-   npm run db:migrate
-   ```
-
-5. Para inserir contas e vagas fictícias de demonstração:
-
-   ```powershell
-   npm run db:seed
-   ```
-
-   As contas demonstrativas usam a senha `JobKeep123!`:
-
-   - Candidato: `mariana@demo.jobkeep.local`
-   - Empresa: `ana@demo.jobkeep.local`
-   - Administrador: `admin@demo.jobkeep.local`
-
-### Iniciar a aplicação
-
-Abra dois terminais na pasta do projeto e mantenha ambos abertos.
-
-No primeiro terminal, inicie a API:
-
+* 1 - Na raiz do projeto, crie o ficheiro `.env` a partir do exemplo:
+```bash
+# Linux / macOS
+cp .env.example .env
+```
 ```powershell
+# Windows (PowerShell)
+Copy-Item .env.example .env
+```
+
+* 2 - Abra o `.env` e ajuste os valores para corresponderem ao seu ambiente local:
+
+| Variável | Obrigatória | Padrão | Descrição |
+| :--- | :--- | :--- | :--- |
+| `PGHOST` | Não | `127.0.0.1` | Endereço do servidor PostgreSQL. |
+| `PGPORT` | Não | `5432` | Porta do PostgreSQL. |
+| `PGDATABASE` | Não | `jobkeep` | O mesmo nome que criou no Passo 2. |
+| `PGUSER` | Não | `postgres` | O seu usuário do PostgreSQL. |
+| `PGPASSWORD` | **Sim** | — | A sua senha do PostgreSQL. |
+| `JWT_SECRET` | **Sim** | — | Chave usada para assinar os tokens de sessão. A API **não inicia** sem ela. |
+| `API_PORT` | Não | `3001` | Porta da API. Se alterar, ajuste também o `proxy` em `vite.config.ts`. |
+| `WEB_ORIGIN` | Não | `http://localhost:5173` | Origem do frontend permitida pelo CORS. |
+| `PGSSL` | Não | `false` | Defina como `true` para conectar ao PostgreSQL com SSL. |
+
+* 3 - Gere uma chave aleatória para o `JWT_SECRET`. Por exemplo, no terminal:
+```bash
+node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"
+```
+> O `.env` é local e ignorado pelo Git. Não cole a senha no código nem a envie em mensagens.
+
+* 4 - Instale as dependências:
+```bash
+npm install
+```
+
+### Passo 4: Criar as Tabelas e Carregar os Dados de Demonstração
+
+Com o `.env` configurado, execute a migração para criar (ou atualizar) as tabelas:
+```bash
+npm run db:migrate
+```
+O terminal deve exibir `Esquema JobKeep criado/atualizado com sucesso.` Em seguida, carregue as contas e vagas fictícias de demonstração (opcional, mas recomendado):
+```bash
+npm run db:seed
+```
+
+### Passo 5: Acessar a Aplicação
+
+Abra **dois terminais** na raiz do projeto e mantenha ambos abertos.
+
+No primeiro, inicie a API:
+```bash
 npm run dev:api
 ```
-
 No segundo, inicie o frontend:
-
-```powershell
+```bash
 npm run dev
 ```
-
-Acesse [http://localhost:5173](http://localhost:5173). A API fica em `http://localhost:3001`; confira a conexão com `http://localhost:3001/api/health`.
+Os servidores estarão ativos! Agora, basta abrir o seu navegador de preferência e acessar:
+```
+http://localhost:5173
+```
+A API fica em `http://localhost:3001`. Para conferir se ela está conectada ao banco, acesse `http://localhost:3001/api/health`, que deve responder `{"status":"ok","database":"connected"}`. Se a resposta indicar falha, confira o `PGPASSWORD` no `.env` e reinicie a API.
 
 Para validar a compilação de produção do frontend:
-
-```powershell
+```bash
 npm run build
 ```
 
-## Requisitos funcionais
+### Passo 6: Informações de Entrada
+Utilize essas informações para entrar no sistema (disponíveis após o `npm run db:seed`). Todas as contas de demonstração usam a mesma senha.
 
-Os 18 requisitos abaixo mantêm o escopo funcional definido para o produto. O status indica o que esta versão web oferece.
+| Perfil | E-mail |
+| :--- | :--- |
+| **Candidato** | `mariana@demo.jobkeep.local` |
+| **Candidato** (sem match inicial) | `rafael@demo.jobkeep.local` |
+| **Empresa** | `ana@demo.jobkeep.local` |
+| **Administrador** | `admin@demo.jobkeep.local` |
 
-| ID | Requisito | Situação nesta versão |
-| --- | --- | --- |
-| RF01 | Permitir cadastro de candidatos com dados pessoais. | Implementado |
-| RF02 | Permitir cadastro de empresas e informações institucionais. | Implementado |
-| RF03 | Permitir login e logout, diferenciando os tipos de conta. | Implementado |
-| RF04 | Permitir recuperação de senha. | Simulado; não há envio de e-mail nem verificação externa. |
-| RF05 | Permitir visualizar e editar o perfil do candidato. | Implementado |
-| RF06 | Cadastrar experiências, habilidades, formação, currículo, pretensão salarial e preferências. | Implementado; currículo PDF limitado a 1,5 MB. |
-| RF07 | Permitir visualizar e editar o perfil empresarial. | Implementado |
-| RF08 | Criar, visualizar, editar e excluir vagas com requisitos, localização, modalidade e salário. | Implementado |
-| RF09 | Recomendar vagas compatíveis considerando perfil e requisitos. | Implementado com pontuação simulada e critérios visíveis. |
-| RF10 | Permitir demonstrar interesse ou recusar uma oportunidade. | Implementado com controles de interface. |
-| RF11 | Permitir que empresas visualizem candidatos interessados. | Implementado para vagas da própria empresa. |
-| RF12 | Criar match somente quando candidato e empresa demonstrarem interesse mútuo. | Implementado por vaga. |
-| RF13 | Permitir mensagens e histórico de conversa após o match. | Implementado; chat bloqueado antes do match. |
-| RF14 | Permitir acompanhar candidaturas por status. | Implementado; a empresa atualiza a etapa e o candidato acompanha. |
-| RF15 | Filtrar vagas por localização, área, modalidade e faixa salarial. | Implementado |
-| RF16 | Apresentar notificações de matches, mensagens, candidaturas e eventos relacionados. | Implementado e persistido no PostgreSQL. |
-| RF17 | Gerenciar preferências e solicitar exclusão da conta. | Implementado |
-| RF18 | Disponibilizar painel administrativo para usuários, empresas e vagas. | Implementado; acesso demonstrativo separado. |
+**Senha**: `JobKeep123!`
 
-## Requisitos não funcionais
+> **Roteiro rápido para testar o match:** entre como **Ana (Empresa)**, acesse *Candidatos*, selecione a vaga **UX Researcher Pleno** e demonstre interesse em **Rafael**. Como ele já havia demonstrado interesse na vaga, o match é criado e o chat é liberado para as duas contas. O match entre Mariana e Ana já existe nos dados de demonstração.
 
-| ID | Requisito | Situação / observação |
-| --- | --- | --- |
-| RNF01 | Interface intuitiva e fácil de usar. | Diretriz de UX; deve continuar sendo avaliada com usuários. |
-| RNF02 | Adaptação a diferentes larguras de tela. | Interface web responsiva; não equivale a aplicativo mobile. |
-| RNF03 | Compatibilidade com navegadores modernos. | A compilação foi verificada; faltam testes sistemáticos em cada navegador. |
-| RNF04 | Aplicativo mobile compatível com Android e iOS. | Fora do escopo atual, conforme decisão do projeto. |
-| RNF05 | Não armazenar senhas em texto puro. | Implementado com bcrypt. A autenticação ainda requer revisão antes de produção. |
-| RNF06 | Comunicação segura entre cliente e servidor. | A API local usa HTTP em desenvolvimento; produção deverá usar HTTPS. |
-| RNF07 | Proteção de dados e respeito aos princípios da LGPD. | Há exclusão de conta e controle de acesso; requer avaliação de privacidade antes de produção. |
-| RNF08 | Resposta inferior a dois segundos nas operações comuns. | Meta; precisa de medição sob carga definida. |
-| RNF09 | Arquitetura modular para manutenção. | Frontend, API, serviços e esquema do banco separados. |
-| RNF10 | Estrutura preparada para crescer e integrar serviços futuros. | Base modular; escala real ainda não foi medida. |
-| RNF11 | Validar entradas e operações. | Validações no frontend e na API; ampliar com novos fluxos. |
-| RNF12 | Prever backup e recuperação dos dados. | Há exportação dos dados do perfil; backup automatizado do PostgreSQL não está configurado. |
+---
+## Especificação de Requisitos de Software
+Especificação de Requisitos de Software (ERS)  
+Estrutura Baseada na ISO/IEC/IEEE 29148:2018
 
-## Modelos de dados
+## 1. Introdução
 
-O modelo conceitual planejado mantém as entidades previstas para evoluções como habilidades normalizadas, candidaturas, matches, conversas e notificações. Nem todas as entidades planejadas fazem parte do banco implementado nesta etapa.
+#### 1.1 Escopo do Sistema
+Este documento define os requisitos para a aplicação **JobKeep**, que tem como escopo a intermediação entre profissionais e empresas em processos de recrutamento por meio de uma aplicação web. A plataforma será responsável pelo cadastro de contas e perfis, pela publicação de vagas, pela recomendação de oportunidades segundo uma estimativa de compatibilidade e pelo registro do interesse entre as partes.  
 
-### DER conceitual planejado
+O sistema também permitirá a criação de matches (quando há interesse mútuo entre candidato e empresa para uma mesma vaga), a troca de mensagens entre as partes, o acompanhamento das candidaturas por status e o envio de notificações sobre os eventos do processo. Há ainda um painel administrativo para gerenciamento de contas e vagas.  
+
+A aplicação será desenvolvida utilizando **React** e **TypeScript** (com Vite e Tailwind CSS) no front-end, **Node.js** com **Express** no back-end e **PostgreSQL** para o armazenamento dos dados. O aplicativo mobile em Flutter está **fora do escopo** desta versão.
+
+#### 1.2 Propósito
+O projeto JobKeep tem como propósito desenvolver uma aplicação web capaz de tornar o recrutamento mais prático, transparente e orientado à compatibilidade entre as habilidades, a experiência e as preferências do profissional e os requisitos da vaga.  
+
+Além disso, o sistema busca aplicar na prática conceitos de desenvolvimento web full stack, autenticação com JWT, modelagem relacional e integração entre uma interface React, uma API REST e um banco PostgreSQL.
+
+---
+
+## 2. Descrição Global
+
+#### 2.1 Prototipagem Google Stitch
+
+[Prototipagem Google Stitch](https://stitch.withgoogle.com/projects/6388832986023546831)
+
+#### 2.2 Funções do Sistema
+O sistema deve realizar as seguintes funções principais:
+* Cadastrar candidatos (profissionais) e empresas.
+* Realizar o login e o logout, diferenciando candidatos, empresas e administradores.
+* Simular a recuperação de senha (sem envio de e-mail).
+* Visualizar e editar o perfil do candidato (habilidades, experiências, formação, currículo em PDF, pretensão salarial e preferências).
+* Visualizar e editar o perfil da empresa.
+* Criar, consultar, editar e excluir vagas (com requisitos, localização, modalidade e salário).
+* Buscar e filtrar vagas por localização, área, modalidade e faixa salarial.
+* Recomendar vagas ordenadas por compatibilidade, exibindo a contribuição de cada critério.
+* Demonstrar interesse ou recusar uma vaga; o interesse cria uma candidatura.
+* Salvar vagas para consulta posterior.
+* Consultar os candidatos interessados nas vagas da própria empresa e responder com interesse ou recusa.
+* Criar um match automaticamente quando candidato e empresa demonstram interesse mútuo em uma mesma vaga.
+* Trocar mensagens e consultar o histórico de conversa após o match.
+* Acompanhar as candidaturas por status (a empresa atualiza a etapa e o candidato acompanha).
+* Registrar e apresentar notificações de interesses, matches, mensagens e candidaturas.
+* Exportar os dados do perfil (JSON) e excluir a própria conta.
+* Consultar o painel administrativo para ativar/desativar e excluir contas, excluir vagas e restaurar os dados de demonstração (exclusivo para Administradores).
+
+#### 2.3 Características dos Usuários
+| Usuário | Descrição |
+| :--- | :--- | 
+| **Candidato (Profissional)** | Usuário que busca uma oportunidade. Mantém o próprio perfil e currículo, explora e filtra vagas, demonstra interesse ou recusa, salva vagas, acompanha o status das candidaturas, conversa com empresas após o match e gerencia a própria conta. Não acessa as áreas de empresa nem de administração. |
+| **Empresa** | Usuário que busca talentos. Mantém o perfil institucional, publica e gerencia as próprias vagas, consulta os candidatos que demonstraram interesse nelas, responde com interesse ou recusa, atualiza a etapa das candidaturas e conversa com candidatos após o match. Só acessa os dados das suas próprias vagas. |
+| **Administrador (Adm)** | Usuário com acesso ao painel administrativo. Visualiza todas as contas e vagas, pode ativar, desativar e excluir contas (exceto a própria), excluir vagas e restaurar os dados de demonstração. Não é criado pelo cadastro público. |
+
+---
+
+## 3. Requisitos do Sistema 
+
+### 3.1 Requisitos Funcionais
+
+#### Módulo de Acesso e Contas
+| ID | Título | Descrição | Prioridade |
+| :--- | :--- | :--- | :--- |
+| **RF01** | Cadastro de Candidatos | O sistema deve permitir o cadastro público de candidatos por meio de um fluxo de dois passos: escolha do tipo de conta e preenchimento de nome, e-mail e senha. Após o cadastro, o candidato é autenticado e direcionado ao seu perfil para completar os dados pessoais e profissionais. | Alta |
+| **RF02** | Cadastro de Empresas | O sistema deve permitir o cadastro de empresas informando nome do responsável, nome da empresa, e-mail e senha, com o posterior preenchimento das informações institucionais (setor, porte, site, localização e descrição). | Alta |
+| **RF03** | Login e Logout | O sistema deve possuir uma tela de login que valide as credenciais e identifique se a conta é de "Candidato", "Empresa" ou "Administrador", direcionando cada perfil à sua área, e permitir o encerramento da sessão (logout). Contas desativadas não podem autenticar. | Alta |
+| **RF04** | Recuperação de Senha (Simulada) | O sistema deve disponibilizar uma tela em que o usuário informa o e-mail e uma nova senha. A funcionalidade é uma **simulação local**: não envia e-mail e não realiza verificação externa da titularidade da conta. | Média |
+---
+#### Módulo de Perfis
+| ID | Título | Descrição | Prioridade |
+| :--- | :--- | :--- | :--- |
+| **RF05** | Visualização e Edição do Perfil do Candidato | O sistema deve permitir que o candidato visualize e edite o seu perfil (nome, cargo, localização, telefone e resumo profissional), exibindo um indicador de completude do perfil. | Alta |
+| **RF06** | Dados Profissionais do Candidato | O sistema deve permitir cadastrar, editar e remover experiências, habilidades e formações, anexar um currículo em PDF (limitado a 1,5 MB) e informar a pretensão salarial, a modalidade preferida (Remoto, Híbrido, Presencial ou Indiferente) e as áreas de interesse. | Alta |
+| **RF07** | Perfil Empresarial | O sistema deve permitir que a empresa visualize e edite o seu perfil institucional (nome da empresa, setor, porte, site, localização e descrição). | Alta |
+---
+#### Módulo de Vagas e Recomendação
+| ID | Título | Descrição | Prioridade |
+| :--- | :--- | :--- | :--- |
+| **RF08** | Gerenciamento de Vagas | O sistema deve permitir que a empresa crie, visualize, edite e exclua as suas vagas, informando título, área, localização, modalidade (Remoto, Híbrido ou Presencial), nível (Estágio, Júnior, Pleno, Sênior ou Especialista), faixa salarial (texto e valores mínimo e máximo), formação desejada, anos de experiência, descrição e requisitos. A exclusão exige confirmação. | Alta |
+| **RF09** | Recomendação por Compatibilidade | O sistema deve recomendar vagas ordenadas por uma estimativa de compatibilidade entre o perfil do candidato e os requisitos da vaga, exibindo a contribuição de cada critério (habilidades, experiência, formação, pretensão salarial e preferências), conforme a RN22. A pontuação é simulada, e não um modelo de seleção de produção. | Alta |
+---
+#### Módulo de Interesse, Match e Comunicação
+| ID | Título | Descrição | Prioridade |
+| :--- | :--- | :--- | :--- |
+| **RF10** | Interesse e Recusa de Vagas | O sistema deve permitir que o candidato demonstre interesse ("Tenho interesse") ou recuse ("Não tenho interesse") uma vaga. O interesse cria uma candidatura e notifica a empresa. O candidato também pode salvar vagas para consulta posterior. | Alta |
+| **RF11** | Consulta de Candidatos Interessados | O sistema deve permitir que a empresa selecione uma de suas vagas, visualize os candidatos interessados (com perfil completo e download do currículo) e responda a cada um com interesse ou recusa. | Alta |
+| **RF12** | Match por Interesse Mútuo | O sistema deve criar um match somente quando candidato e empresa demonstrarem interesse mútuo em uma mesma vaga, notificando as duas partes. | Alta |
+| **RF13** | Mensagens após o Match | O sistema deve permitir a troca de mensagens e a consulta do histórico de conversa entre as partes de um match. O chat permanece bloqueado antes do match. | Alta |
+| **RF14** | Acompanhamento de Candidaturas | O sistema deve permitir o acompanhamento das candidaturas por status ("Enviada", "Em análise", "Em andamento", "Aprovada" e "Rejeitada"): a empresa atualiza a etapa e o candidato acompanha a evolução. | Alta |
+---
+#### Módulo de Busca, Notificações e Conta
+| ID | Título | Descrição | Prioridade |
+| :--- | :--- | :--- | :--- |
+| **RF15** | Busca e Filtros de Vagas | O sistema deve permitir a busca textual (cargo, empresa, área ou localização) e o filtro de vagas por localização, área, modalidade e faixa salarial (salário máximo), separando as vagas ainda não respondidas das já respondidas. | Média |
+| **RF16** | Notificações | O sistema deve apresentar notificações de novos interesses, matches, mensagens e atualizações de candidatura, persistidas no PostgreSQL, permitindo marcá-las como lidas individualmente ou todas de uma vez. | Média |
+| **RF17** | Preferências e Exclusão de Conta | O sistema deve permitir que o usuário exporte os dados do seu perfil em um arquivo JSON e exclua a própria conta, mediante confirmação, removendo também os dados relacionados (RN08). | Média |
+---
+#### Módulo de Administração
+| ID | Título | Descrição | Prioridade |
+| :--- | :--- | :--- | :--- |
+| **RF18** | Painel Administrativo | O sistema deve fornecer um painel exclusivo para o "Administrador" que liste usuários e vagas, apresente os totais de usuários, vagas e matches, permita ativar, desativar e excluir contas, excluir vagas e restaurar os dados de demonstração. | Média |
+---
+
+### 3.2 Requisitos Não Funcionais
+
+#### Módulo de Usabilidade e Compatibilidade
+| ID | Título | Descrição | Prioridade |
+| :--- | :--- | :--- | :--- |
+| **RNF01** | Interface Intuitiva | A interface deve ser simples, limpa e padronizada (menu lateral por perfil, formulários guiados e estados vazios explicativos), permitindo que candidatos e empresas operem o sistema com o mínimo de treinamento. É uma diretriz de UX que deve continuar sendo avaliada com usuários. | Média |
+| **RNF02** | Responsividade | O layout deve se adaptar a diferentes larguras de tela, com menu lateral recolhível em telas pequenas. Trata-se de uma interface web responsiva, o que não equivale a um aplicativo mobile. | Média |
+| **RNF03** | Compatibilidade com Navegadores | A aplicação deve ser acessível em navegadores modernos (Google Chrome, Firefox, Edge) sem instalação de software adicional. A compilação de produção é verificada com `npm run build`; ainda faltam testes sistemáticos em cada navegador. | Alta |
+| **RNF04** | Aplicativo Mobile | O aplicativo mobile compatível com Android e iOS (Flutter) está **fora do escopo atual**, conforme decisão do projeto. | Baixa |
+---
+#### Módulo de Segurança e Privacidade
+| ID | Título | Descrição | Prioridade |
+| :--- | :--- | :--- | :--- |
+| **RNF05** | Criptografia de Senhas | As senhas dos usuários nunca devem ser salvas em texto limpo. O sistema utiliza hash **bcrypt** (custo 12, pacote `bcryptjs`) antes de gravá-las no banco. A autenticação ainda requer revisão antes de ir para produção. | Alta |
+| **RNF06** | Comunicação Segura | A comunicação entre cliente e servidor deve ser segura. Em desenvolvimento a API local usa HTTP; em produção deverá usar HTTPS. O CORS da API é restrito à origem configurada em `WEB_ORIGIN`. | Alta |
+| **RNF07** | Proteção de Dados e LGPD | O sistema deve respeitar os princípios da LGPD. Há exclusão de conta com remoção em cascata, exportação dos dados do perfil e controle de acesso por perfil (RN05 e RN07); uma avaliação de privacidade é necessária antes de produção. | Alta |
+---
+#### Módulo de Desempenho e Arquitetura
+| ID | Título | Descrição | Prioridade |
+| :--- | :--- | :--- | :--- |
+| **RNF08** | Tempo de Resposta | As operações comuns devem responder em menos de dois segundos. É uma meta que ainda precisa ser medida sob uma carga definida. | Média |
+| **RNF09** | Arquitetura Modular | O sistema deve ser estruturado de forma modular para facilitar a manutenção, separando o frontend (páginas, componentes, estado global e serviços), a API (rotas e regras de negócio) e o esquema do banco de dados. | Alta |
+| **RNF10** | Escalabilidade e Integrações Futuras | A estrutura deve estar preparada para crescer e integrar serviços futuros (por exemplo, envio real de e-mail). A base é modular, mas a escala real ainda não foi medida. | Média |
+---
+#### Módulo de Qualidade e Continuidade
+| ID | Título | Descrição | Prioridade |
+| :--- | :--- | :--- | :--- |
+| **RNF11** | Validação de Entradas | O sistema deve validar entradas e operações no frontend (campos obrigatórios, tamanho mínimo de senha, tipo e tamanho do currículo, limite de caracteres da mensagem) e na API (campos obrigatórios, tipo de conta, status e ações permitidas, tamanho de mensagem). Deve ser ampliado a cada novo fluxo. | Alta |
+| **RNF12** | Backup e Recuperação | O sistema deve prever o backup e a recuperação dos dados. Atualmente há a exportação dos dados do perfil; o backup automatizado do PostgreSQL **não está configurado**. | Média |
+---
+#### Módulo de Ambiente, Proteção e Identidade Visual
+| ID | Título | Descrição | Prioridade |
+| :--- | :--- | :--- | :--- |
+| **RNF13** | Tecnologias Base | O front-end deve ser desenvolvido com **React**, **TypeScript**, **Vite**, **Tailwind CSS** e **React Router**; a API com **Node.js** e **Express**; e os dados devem ser armazenados em **PostgreSQL**, acessado pelo pacote `pg`. | Alta |
+| **RNF14** | Proteção de Banco de Dados | Todas as consultas SQL devem usar parâmetros (`$1`, `$2`, ...) em vez de concatenar valores, evitando ataques de injeção de SQL (SQL Injection). Nas atualizações dinâmicas de perfil e de vaga, apenas colunas de uma lista permitida podem ser alteradas. | Alta |
+| **RNF15** | Gestão de Sessões e Autorização | A sessão deve ser controlada por **JWT** assinado com o `JWT_SECRET` e com validade de 7 dias, enviado no cabeçalho `Authorization: Bearer`. A cada requisição a API confirma que a conta existe, está ativa e possui o perfil exigido pela rota. | Alta |
+| **RNF16** | Identidade Visual | A interface deve seguir uma identidade visual consistente, com as fontes **DM Sans** e **Manrope** e a paleta de marca em azul (`#2563EB`) e roxo (`#7C3AED`), definidas em variáveis CSS e no Tailwind. | Média |
+| **RNF17** | Feedback do Sistema | O sistema deve fornecer mensagens claras e objetivas em caso de erro, sucesso ou validação negada (ex: "E-mail ou senha incorretos." e "Você não tem permissão para esta ação."). Falhas de renderização são tratadas por uma tela de erro dedicada. | Média |
+---
+
+### 3.3 Regras de Negócio
+
+#### Módulo de Contas, Acesso e Privacidade
+| ID | Título | Regra / Condição de Execução |
+| :--- | :--- | :--- | 
+| **RN01** | Perfis de Cadastro Público | Apenas os perfis "Candidato" e "Empresa" podem ser criados pela tela de cadastro. Contas "Administrador" não são criadas por esse fluxo (são carregadas pelo seed ou diretamente no banco). | 
+| **RN02** | Unicidade de E-mail | O e-mail identifica a conta e deve ser único, sendo normalizado em minúsculas. Uma tentativa de cadastro com e-mail existente é bloqueada com o aviso "Este e-mail já possui uma conta." | 
+| **RN03** | Política de Senha | A senha deve ter no mínimo 6 caracteres, tanto no cadastro quanto na recuperação, e é armazenada apenas como hash bcrypt (RNF05). | 
+| **RN04** | Bloqueio de Conta Desativada | Uma conta desativada (`active = false`) não pode fazer login nem acessar a API, mesmo que possua um token emitido antes da desativação, pois o status é verificado a cada requisição. | 
+| **RN05** | Exclusividade de Privilégios por Perfil | Cada rota e ação é restrita ao seu perfil. Se um usuário tentar acessar uma rota de outro perfil, o front-end o redireciona para o início e a API responde com "Você não tem permissão para esta ação." | 
+| **RN06** | Proteção de Auto-Bloqueio | O Administrador não pode desativar nem excluir a própria conta pelo painel administrativo. | 
+| **RN07** | Visibilidade Restrita de Dados | A empresa só visualiza os perfis (e currículos) de candidatos que demonstraram interesse em alguma de suas vagas; o candidato só visualiza as empresas das vagas que respondeu; o Administrador visualiza todas as contas. | 
+| **RN08** | Exclusão de Conta em Cascata | Ao excluir uma conta (pelo próprio usuário ou pelo Administrador), todos os dados relacionados são removidos (`ON DELETE CASCADE`): vagas, interesses, candidaturas, matches, mensagens e notificações. A exclusão de uma empresa remove também as suas vagas. | 
+| **RN09** | Resposta Genérica na Recuperação | A recuperação de senha sempre retorna a mesma mensagem ("Se a conta existir, a senha de demonstração foi redefinida."), sem revelar se o e-mail está cadastrado. | 
+---
+#### Módulo de Vagas, Interesses e Candidaturas
+| ID | Título | Regra / Condição de Execução |
+| :--- | :--- | :--- | 
+| **RN10** | Propriedade da Vaga | Somente a empresa dona da vaga pode editá-la, excluí-la, listar os seus interessados, responder a candidatos ou atualizar o status das candidaturas. Caso contrário, a API responde que a vaga ou a candidatura não foi encontrada. | 
+| **RN11** | Campos Obrigatórios da Vaga | Título, área, localização, modalidade, nível, descrição e requisitos são obrigatórios. A modalidade deve ser "Remoto", "Híbrido" ou "Presencial". | 
+| **RN12** | Vaga Inativa Indisponível | Apenas vagas ativas (`active = true`) são listadas para os candidatos e podem receber interesse. Vagas inativas continuam visíveis para a empresa dona e para o Administrador. | 
+| **RN13** | Resposta Única por Vaga | Existe um único registro de resposta por candidato e vaga (chave primária composta). Uma nova resposta ("like" ou "skip") substitui a anterior e atualiza a data. O mesmo vale para a resposta da empresa a cada candidato por vaga. | 
+| **RN14** | Interesse Gera Candidatura | Ao demonstrar interesse, o sistema cria a candidatura com o status "Enviada" (única por candidato e vaga) e notifica a empresa. Um novo interesse em uma vaga já respondida reinicia o status para "Enviada". A recusa não cria candidatura. | 
+| **RN15** | Status Controlados de Candidatura | A candidatura só aceita os status "Enviada", "Em análise", "Em andamento", "Aprovada" e "Rejeitada". Apenas a empresa dona da vaga pode alterá-lo, e o candidato é notificado a cada mudança. | 
+| **RN16** | Filtro de Salário Máximo | O filtro salarial exibe as vagas cujo teto (`salary_max`) é menor ou igual ao valor informado. Vagas sem teto salarial informado permanecem visíveis. | 
+---
+#### Módulo de Match, Comunicação e Compatibilidade
+| ID | Título | Regra / Condição de Execução |
+| :--- | :--- | :--- | 
+| **RN17** | Match Exige Interesse Mútuo | O match só é criado quando existe "like" do candidato **e** "like" da empresa para a mesma vaga, em qualquer ordem. Existe no máximo um match por candidato e vaga, e ambos são notificados ("Novo match!"). | 
+| **RN18** | Operação Atômica | O registro de interesse, a candidatura, as notificações e a criação do match ocorrem em uma única transação (`BEGIN`/`COMMIT`), com `ROLLBACK` em caso de erro, garantindo que não fiquem registros parciais. | 
+| **RN19** | Chat Restrito ao Match | Somente os dois participantes de um match podem enviar e ler mensagens. Sem match, a conversa não existe ("Conversa não encontrada.") e o front-end informa que o chat só abre após um match. | 
+| **RN20** | Limite de Mensagem | Cada mensagem deve ter de 1 a 2.000 caracteres (após remover espaços nas extremidades). O destinatário é notificado a cada nova mensagem. | 
+| **RN21** | Notificação por Evento | Geram notificações: novo interesse do candidato (para a empresa), interesse da empresa (para o candidato), match (para ambos), atualização de candidatura (para o candidato) e nova mensagem (para o destinatário). Cada usuário só lê e marca como lida as suas próprias notificações. | 
+| **RN22** | Cálculo de Compatibilidade | A pontuação (0 a 100) é a média ponderada de cinco critérios, conforme o detalhamento abaixo. É uma estimativa demonstrativa, calculada no front-end. | 
+| **RN23** | Restauração da Demonstração | A restauração remove as contas de demonstração que não sejam de administrador (e-mails `@demo.jobkeep.local`) e as recria com os dados originais. As contas reais são preservadas. | 
+---
+
+#### Detalhamento do Cálculo de Compatibilidade (RN22)
+| Critério | Peso | Regra de Pontuação |
+| :--- | :--- | :--- |
+| **Habilidades** | 45% | Percentual dos requisitos da vaga (separados por vírgula, ponto e vírgula ou quebra de linha) que correspondem a alguma habilidade do candidato, sem diferenciar maiúsculas de minúsculas e aceitando correspondência parcial. Vaga sem requisitos: 70. |
+| **Experiência** | 20% | Razão entre os anos de experiência do candidato e os exigidos, limitada a 100. O candidato considera o maior valor entre o tempo informado em "experiência" e a duração da maior experiência cadastrada. Os anos exigidos vêm da vaga ou, se ausentes, do nível (Estágio 0, Júnior 1, Pleno 3, Sênior 5, Especialista 7; padrão 2). Exigência igual a 0 resulta em 100. |
+| **Formação** | 10% | Sem formação exigida: 75. Se alguma palavra (com mais de 3 letras) da formação desejada aparece na formação do candidato: 100. Se o candidato tem formação sem correspondência: 35. Sem formação informada: 20. |
+| **Pretensão salarial** | 15% | Sem dados para comparar: 70. Pretensão dentro do teto da vaga: 100 (ou 85 se estiver abaixo do mínimo). Pretensão acima do teto: proporção entre o teto e a pretensão. |
+| **Preferências** | 10% | Composta por 60% de modalidade (indiferente ou vazia: 75; igual à da vaga: 100; diferente: 35) e 40% de área (sem áreas preferidas: 75; área compatível: 100; incompatível: 30). |
+
+---
+
+## 4. Estruturação do Banco de Dados 
+O sistema utiliza um banco de dados relacional composto por 9 tabelas principais. As relações garantem a integridade referencial exigida pelas Regras de Negócio. Os identificadores são do tipo `UUID` (gerados por `gen_random_uuid()`) e o esquema completo está em `server/schema.sql`, escrito para poder ser executado repetidamente (`npm run db:migrate`) sem perda de dados.
+
+> O modelo conceitual planejado para evoluções futuras prevê ainda habilidades normalizadas, conversas e outras entidades. Nesta etapa, as habilidades, experiências e formações do candidato são armazenadas na própria tabela `users`.
+
+#### ENTIDADE: *`users`* (Candidatos, Empresas e Administradores)
+*Armazena as credenciais de acesso e os dados de perfil de todos os tipos de conta.*
+| Campo | Tipo | Restrições | Descrição |
+| :--- | :--- | :--- | :--- |
+| *`id`* | UUID | PRIMARY KEY, DEFAULT gen_random_uuid() | Identificador único da conta. |
+| *`name`* | TEXT | NOT NULL | Nome do usuário (ou do responsável, no caso de empresa). |
+| *`email`* | TEXT | UNIQUE, NOT NULL | E-mail usado para o login, gravado em minúsculas (RN02). |
+| *`password_hash`* | TEXT | NOT NULL | Senha criptografada com bcrypt (RNF05). |
+| *`role`* | TEXT | NOT NULL, CHECK | Tipo da conta: 'candidate', 'company' ou 'admin' (RF03, RN05). |
+| *`title`* | TEXT | NULL | Cargo ou título profissional do candidato. |
+| *`location`* | TEXT | NULL | Localização do candidato ou da empresa. |
+| *`phone`* | TEXT | NULL | Telefone para contato. |
+| *`salary`* | TEXT | NULL | Pretensão salarial informada pelo candidato (RF06). |
+| *`work_mode`* | TEXT | NULL | Modalidade preferida: Remoto, Híbrido, Presencial ou Indiferente. |
+| *`preferred_areas`* | TEXT[] | NOT NULL, DEFAULT '{}' | Áreas de interesse do candidato. |
+| *`bio`* | TEXT | NULL | Resumo profissional (candidato) ou descrição (empresa). |
+| *`skills`* | TEXT[] | NOT NULL, DEFAULT '{}' | Habilidades do candidato, usadas na compatibilidade (RN22). |
+| *`experience`* | TEXT | NULL | Tempo de experiência em texto livre (ex: "5 anos"). |
+| *`education`* | TEXT | NULL | Formação principal em texto livre. |
+| *`experience_items`* | JSONB | NOT NULL, DEFAULT '[]' | Lista de experiências (cargo, empresa, período e descrição). |
+| *`education_items`* | JSONB | NOT NULL, DEFAULT '[]' | Lista de formações (curso, instituição, nível e período). |
+| *`resume_name`* | TEXT | NULL | Nome do arquivo do currículo em PDF. |
+| *`resume_mime_type`* | TEXT | NULL | Tipo MIME do currículo. |
+| *`resume_size`* | INTEGER | NULL | Tamanho do currículo em bytes (limite de 1,5 MB, RF06). |
+| *`resume_data_url`* | TEXT | NULL | Conteúdo do currículo codificado como data URL. |
+| *`company_name`* | TEXT | NULL | Nome da empresa (contas 'company'). |
+| *`website`* | TEXT | NULL | Site da empresa. |
+| *`industry`* | TEXT | NULL | Setor de atuação da empresa. |
+| *`company_size`* | TEXT | NULL | Porte da empresa (ex: "1–10 colaboradores"). |
+| *`active`* | BOOLEAN | NOT NULL, DEFAULT TRUE | Define se a conta pode acessar o sistema (RN04, RN06). |
+| *`created_at`* | TIMESTAMPTZ | NOT NULL, DEFAULT NOW() | Data e hora de criação da conta. |
+---
+#### ENTIDADE: *`jobs`* (Vagas)
+*Armazena as oportunidades publicadas pelas empresas.*
+| Campo | Tipo | Restrições | Descrição |
+| :--- | :--- | :--- | :--- |
+| *`id`* | UUID | PRIMARY KEY, DEFAULT gen_random_uuid() | Identificador único da vaga. |
+| *`company_id`* | UUID | FOREIGN KEY, NOT NULL, ON DELETE CASCADE | Empresa dona da vaga (RN08, RN10). |
+| *`title`* | TEXT | NOT NULL | Título da vaga. |
+| *`area`* | TEXT | NOT NULL | Área de atuação (ex: Design). |
+| *`location`* | TEXT | NOT NULL | Localização da vaga. |
+| *`mode`* | TEXT | NOT NULL, CHECK | Modalidade: 'Remoto', 'Híbrido' ou 'Presencial' (RN11). |
+| *`level`* | TEXT | NOT NULL | Nível: Estágio, Júnior, Pleno, Sênior ou Especialista. |
+| *`salary`* | TEXT | NOT NULL, DEFAULT '' | Faixa salarial em texto, para exibição (ex: "R$ 7.000 – R$ 10.000"). |
+| *`salary_min`* | INTEGER | NULL | Salário mínimo numérico, usado na compatibilidade (RN22). |
+| *`salary_max`* | INTEGER | NULL | Salário máximo numérico, usado no filtro e na compatibilidade (RN16, RN22). |
+| *`education`* | TEXT | NULL | Formação desejada. |
+| *`experience_years`* | INTEGER | NULL | Anos de experiência exigidos. |
+| *`description`* | TEXT | NOT NULL | Descrição das responsabilidades. |
+| *`requirements`* | TEXT | NOT NULL | Requisitos/habilidades separados por vírgula (RN22). |
+| *`active`* | BOOLEAN | NOT NULL, DEFAULT TRUE | Define se a vaga está disponível para os candidatos (RN12). |
+| *`created_at`* | TIMESTAMPTZ | NOT NULL, DEFAULT NOW() | Data e hora de publicação. |
+---
+#### ENTIDADE: *`interests`* (Respostas do Candidato às Vagas)
+*Registra se o candidato demonstrou interesse ou recusou cada vaga.*
+| Campo | Tipo | Restrições | Descrição |
+| :--- | :--- | :--- | :--- |
+| *`user_id`* | UUID | PRIMARY KEY (composta), FOREIGN KEY, ON DELETE CASCADE | Candidato que respondeu. |
+| *`job_id`* | UUID | PRIMARY KEY (composta), FOREIGN KEY, ON DELETE CASCADE | Vaga respondida. A chave composta garante uma resposta por vaga (RN13). |
+| *`action`* | TEXT | NOT NULL, CHECK | 'like' (interesse) ou 'skip' (recusa) (RF10). |
+| *`created_at`* | TIMESTAMPTZ | NOT NULL, DEFAULT NOW() | Data e hora da resposta. |
+---
+#### ENTIDADE: *`company_interests`* (Respostas da Empresa aos Candidatos)
+*Registra se a empresa demonstrou interesse ou recusou cada candidato em uma vaga.*
+| Campo | Tipo | Restrições | Descrição |
+| :--- | :--- | :--- | :--- |
+| *`company_id`* | UUID | PRIMARY KEY (composta), FOREIGN KEY, ON DELETE CASCADE | Empresa que respondeu. |
+| *`candidate_id`* | UUID | PRIMARY KEY (composta), FOREIGN KEY, ON DELETE CASCADE | Candidato avaliado. |
+| *`job_id`* | UUID | PRIMARY KEY (composta), FOREIGN KEY, ON DELETE CASCADE | Vaga em questão (RF11, RN13). |
+| *`action`* | TEXT | NOT NULL, CHECK | 'like' (interesse) ou 'skip' (recusa). |
+| *`created_at`* | TIMESTAMPTZ | NOT NULL, DEFAULT NOW() | Data e hora da resposta. |
+---
+#### ENTIDADE: *`saved_jobs`* (Vagas Salvas)
+*Armazena as vagas que o candidato salvou para consultar depois.*
+| Campo | Tipo | Restrições | Descrição |
+| :--- | :--- | :--- | :--- |
+| *`user_id`* | UUID | PRIMARY KEY (composta), FOREIGN KEY, ON DELETE CASCADE | Candidato que salvou a vaga. |
+| *`job_id`* | UUID | PRIMARY KEY (composta), FOREIGN KEY, ON DELETE CASCADE | Vaga salva (RF10). |
+| *`created_at`* | TIMESTAMPTZ | NOT NULL, DEFAULT NOW() | Data e hora em que a vaga foi salva. |
+---
+#### ENTIDADE: *`applications`* (Candidaturas)
+*Acompanha a situação de cada candidatura criada a partir de um interesse.*
+| Campo | Tipo | Restrições | Descrição |
+| :--- | :--- | :--- | :--- |
+| *`id`* | UUID | PRIMARY KEY, DEFAULT gen_random_uuid() | Identificador único da candidatura. |
+| *`candidate_id`* | UUID | FOREIGN KEY, NOT NULL, ON DELETE CASCADE | Candidato que se candidatou. |
+| *`job_id`* | UUID | FOREIGN KEY, NOT NULL, ON DELETE CASCADE | Vaga da candidatura. O par (`candidate_id`, `job_id`) é UNIQUE (RN14). |
+| *`status`* | TEXT | NOT NULL, DEFAULT 'Enviada', CHECK | Etapa: 'Enviada', 'Em análise', 'Em andamento', 'Aprovada' ou 'Rejeitada' (RF14, RN15). |
+| *`created_at`* | TIMESTAMPTZ | NOT NULL, DEFAULT NOW() | Data e hora da candidatura. |
+| *`updated_at`* | TIMESTAMPTZ | NOT NULL, DEFAULT NOW() | Data e hora da última mudança de etapa. |
+---
+#### ENTIDADE: *`matches`* (Interesse Mútuo)
+*Registra o encontro entre candidato e empresa que se interessaram mutuamente por uma vaga.*
+| Campo | Tipo | Restrições | Descrição |
+| :--- | :--- | :--- | :--- |
+| *`id`* | UUID | PRIMARY KEY, DEFAULT gen_random_uuid() | Identificador único do match (e da conversa associada). |
+| *`candidate_id`* | UUID | FOREIGN KEY, NOT NULL, ON DELETE CASCADE | Candidato do match. |
+| *`company_id`* | UUID | FOREIGN KEY, NOT NULL, ON DELETE CASCADE | Empresa do match. |
+| *`job_id`* | UUID | FOREIGN KEY, NOT NULL, ON DELETE CASCADE | Vaga que originou o match. O par (`candidate_id`, `job_id`) é UNIQUE (RF12, RN17). |
+| *`created_at`* | TIMESTAMPTZ | NOT NULL, DEFAULT NOW() | Data e hora em que o match foi criado. |
+---
+#### ENTIDADE: *`messages`* (Mensagens do Chat)
+*Armazena o histórico de conversa de cada match.*
+| Campo | Tipo | Restrições | Descrição |
+| :--- | :--- | :--- | :--- |
+| *`id`* | UUID | PRIMARY KEY, DEFAULT gen_random_uuid() | Identificador único da mensagem. |
+| *`match_id`* | UUID | FOREIGN KEY, NOT NULL, ON DELETE CASCADE | Match (conversa) ao qual a mensagem pertence (RN19). |
+| *`sender_id`* | UUID | FOREIGN KEY, NOT NULL, ON DELETE CASCADE | Usuário que enviou a mensagem. |
+| *`content`* | TEXT | NOT NULL | Conteúdo da mensagem, de 1 a 2.000 caracteres (RN20, validado na API). |
+| *`created_at`* | TIMESTAMPTZ | NOT NULL, DEFAULT NOW() | Data e hora do envio. |
+---
+#### ENTIDADE: *`notifications`* (Notificações)
+*Armazena os avisos gerados pelos eventos do processo seletivo.*
+| Campo | Tipo | Restrições | Descrição |
+| :--- | :--- | :--- | :--- |
+| *`id`* | UUID | PRIMARY KEY, DEFAULT gen_random_uuid() | Identificador único da notificação. |
+| *`user_id`* | UUID | FOREIGN KEY, NOT NULL, ON DELETE CASCADE | Usuário que recebe a notificação (RN21). |
+| *`title`* | TEXT | NOT NULL | Título do aviso (ex: "Novo match!"). |
+| *`message`* | TEXT | NOT NULL | Texto da notificação. |
+| *`type`* | TEXT | NOT NULL, CHECK | Categoria: 'match', 'message', 'application', 'job' ou 'system' (RF16). |
+| *`read`* | BOOLEAN | NOT NULL, DEFAULT FALSE | Indica se a notificação já foi lida. |
+| *`created_at`* | TIMESTAMPTZ | NOT NULL, DEFAULT NOW() | Data e hora da notificação. |
+---
+#### Índices
+Para acelerar as consultas mais frequentes, o esquema cria os seguintes índices:
+| Índice | Tabela | Colunas |
+| :--- | :--- | :--- |
+| *`jobs_company_id_idx`* | `jobs` | `company_id` |
+| *`jobs_active_created_idx`* | `jobs` | `active`, `created_at DESC` |
+| *`interests_job_id_idx`* | `interests` | `job_id` |
+| *`applications_job_id_idx`* | `applications` | `job_id` |
+| *`matches_company_id_idx`* | `matches` | `company_id` |
+| *`messages_match_created_idx`* | `messages` | `match_id`, `created_at` |
+| *`notifications_user_created_idx`* | `notifications` | `user_id`, `created_at DESC` |
+---
+
+## 5. Diagramas 
+
+###  5.1 Diagrama de Entidade-Relacionamento (MER)
+
+O diagrama abaixo ilustra a estrutura das tabelas do banco de dados implementado (`server/schema.sql`) e os seus relacionamentos.
 
 ```mermaid
 erDiagram
-    usuarios ||--o| candidatos : possui
-    usuarios ||--o| empresas : possui
-    empresas ||--o{ vagas : publica
-    candidatos ||--o{ candidato_habilidades : possui
-    habilidades ||--o{ candidato_habilidades : identifica
-    vagas ||--o{ vaga_habilidades : exige
-    habilidades ||--o{ vaga_habilidades : identifica
-    candidatos ||--o{ experiencias : possui
-    candidatos ||--o{ formacoes : possui
-    candidatos ||--o{ interesses : demonstra
-    vagas ||--o{ interesses : recebe
-    candidatos ||--o{ matches : participa
-    vagas ||--o{ matches : gera
-    matches ||--o| candidaturas : origina
-    matches ||--o| conversas : libera
-    conversas ||--o{ mensagens : contem
-    usuarios ||--o{ mensagens : envia
-    usuarios ||--o{ notificacoes : recebe
+    %% Tabela de Usuários (Candidatos, Empresas e Administradores)
+    USERS {
+        uuid id PK "Identificador único"
+        text name "Not Null"
+        text email "Unique, Not Null"
+        text password_hash "Not Null (bcrypt)"
+        text role "candidate, company ou admin"
+        text title "Cargo do candidato"
+        text location ""
+        text phone ""
+        text salary "Pretensão salarial"
+        text work_mode "Modalidade preferida"
+        text[] preferred_areas "Default vazio"
+        text bio ""
+        text[] skills "Default vazio"
+        text experience ""
+        text education ""
+        jsonb experience_items "Default lista vazia"
+        jsonb education_items "Default lista vazia"
+        text resume_name ""
+        text resume_mime_type ""
+        int resume_size "Bytes"
+        text resume_data_url "PDF em data URL"
+        text company_name ""
+        text website ""
+        text industry ""
+        text company_size ""
+        boolean active "Default True"
+        timestamptz created_at "Default NOW"
+    }
+
+    %% Tabela de Vagas
+    JOBS {
+        uuid id PK "Identificador único"
+        uuid company_id FK "ON DELETE CASCADE"
+        text title "Not Null"
+        text area "Not Null"
+        text location "Not Null"
+        text mode "Remoto, Híbrido ou Presencial"
+        text level "Not Null"
+        text salary "Texto de exibição"
+        int salary_min ""
+        int salary_max ""
+        text education ""
+        int experience_years ""
+        text description "Not Null"
+        text requirements "Not Null"
+        boolean active "Default True"
+        timestamptz created_at "Default NOW"
+    }
+
+    %% Resposta do candidato à vaga
+    INTERESTS {
+        uuid user_id PK, FK "Candidato"
+        uuid job_id PK, FK "Vaga"
+        text action "like ou skip"
+        timestamptz created_at "Default NOW"
+    }
+
+    %% Resposta da empresa ao candidato
+    COMPANY_INTERESTS {
+        uuid company_id PK, FK "Empresa"
+        uuid candidate_id PK, FK "Candidato"
+        uuid job_id PK, FK "Vaga"
+        text action "like ou skip"
+        timestamptz created_at "Default NOW"
+    }
+
+    %% Vagas salvas pelo candidato
+    SAVED_JOBS {
+        uuid user_id PK, FK "Candidato"
+        uuid job_id PK, FK "Vaga"
+        timestamptz created_at "Default NOW"
+    }
+
+    %% Candidaturas
+    APPLICATIONS {
+        uuid id PK "Identificador único"
+        uuid candidate_id FK "Unique com job_id"
+        uuid job_id FK "Unique com candidate_id"
+        text status "Enviada, Em análise, Em andamento, Aprovada ou Rejeitada"
+        timestamptz created_at "Default NOW"
+        timestamptz updated_at "Default NOW"
+    }
+
+    %% Matches (interesse mútuo)
+    MATCHES {
+        uuid id PK "Identificador único"
+        uuid candidate_id FK "Unique com job_id"
+        uuid company_id FK "Empresa"
+        uuid job_id FK "Unique com candidate_id"
+        timestamptz created_at "Default NOW"
+    }
+
+    %% Mensagens do chat
+    MESSAGES {
+        uuid id PK "Identificador único"
+        uuid match_id FK "Conversa"
+        uuid sender_id FK "Remetente"
+        text content "Not Null, 1 a 2000 caracteres"
+        timestamptz created_at "Default NOW"
+    }
+
+    %% Notificações
+    NOTIFICATIONS {
+        uuid id PK "Identificador único"
+        uuid user_id FK "Destinatário"
+        text title "Not Null"
+        text message "Not Null"
+        text type "match, message, application, job ou system"
+        boolean read "Default False"
+        timestamptz created_at "Default NOW"
+    }
+
+    %% Relações (Cardinalidade)
+    USERS ||--o{ JOBS : "publica"
+    USERS ||--o{ INTERESTS : "registra"
+    JOBS ||--o{ INTERESTS : "recebe"
+    USERS ||--o{ COMPANY_INTERESTS : "empresa avalia"
+    USERS ||--o{ COMPANY_INTERESTS : "candidato avaliado"
+    JOBS ||--o{ COMPANY_INTERESTS : "referente_a"
+    USERS ||--o{ SAVED_JOBS : "salva"
+    JOBS ||--o{ SAVED_JOBS : "e_salva_em"
+    USERS ||--o{ APPLICATIONS : "possui"
+    JOBS ||--o{ APPLICATIONS : "recebe"
+    USERS ||--o{ MATCHES : "participa"
+    JOBS ||--o{ MATCHES : "gera"
+    MATCHES ||--o{ MESSAGES : "contem"
+    USERS ||--o{ MESSAGES : "envia"
+    USERS ||--o{ NOTIFICATIONS : "recebe"
+
 ```
+---
+### 5.2 Diagrama de Casos de Uso
 
-### Esquema implementado no PostgreSQL
-
-Este segundo diagrama representa as tabelas criadas por `server/schema.sql` nesta versão.
+O diagrama abaixo ilustra as interações entre os usuários do sistema (Candidato, Empresa e Administrador) e as principais funcionalidades do JobKeep. Diferente de um sistema com hierarquia de perfis, os três atores são independentes: cada um acessa apenas o seu conjunto de casos de uso. O diagrama também demonstra as dependências entre os casos de uso (Includes e Extends), como a geração de candidatura, match e notificações.
 
 ```mermaid
-erDiagram
-    users ||--o{ jobs : publica
-    users ||--o{ interests : registra
-    jobs ||--o{ interests : recebe
-    users ||--o{ company_interests : registra
-    jobs ||--o{ company_interests : recebe
-    users ||--o{ saved_jobs : salva
-    jobs ||--o{ saved_jobs : marcado
-    users ||--o{ applications : possui
-    jobs ||--o{ applications : recebe
-    users ||--o{ matches : participa
-    jobs ||--o{ matches : gera
-    matches ||--o{ messages : contem
-    users ||--o{ messages : envia
-    users ||--o{ notifications : recebe
+flowchart LR
+    %% Atores
+    Candidato["Candidato (Profissional)"]
+    Empresa["Empresa"]
+    Admin["Administrador (Adm)"]
+
+    %% Sistema JobKeep (Fronteira)
+    subgraph JobKeep - Plataforma de Recrutamento
+        direction TB
+
+        %% Casos de Uso - Acesso e Conta
+        UC01([Cadastrar Conta])
+        UC02([Fazer Login e Logout])
+        UC03([Recuperar Senha - Simulado])
+        UC17([Exportar Dados e Excluir Conta])
+
+        %% Casos de Uso - Perfil
+        UC04([Gerenciar Perfil])
+        UC05([Anexar Currículo PDF])
+
+        %% Casos de Uso - Candidato
+        UC06([Explorar e Filtrar Vagas])
+        UC07([Consultar Compatibilidade])
+        UC08([Demonstrar Interesse ou Recusar Vaga])
+        UC09([Salvar Vaga])
+        UC10([Acompanhar Candidaturas])
+
+        %% Casos de Uso - Empresa
+        UC11([Gerenciar Vagas])
+        UC12([Consultar Candidatos Interessados])
+        UC13([Responder ao Candidato])
+        UC14([Atualizar Etapa da Candidatura])
+
+        %% Casos de Uso - Comunicação
+        UC15([Conversar no Chat])
+        UC16([Consultar Notificações])
+
+        %% Casos de Uso - Administração
+        UC18([Ativar, Desativar e Excluir Contas])
+        UC19([Excluir Vagas])
+        UC20([Restaurar Dados de Demonstração])
+
+        %% Casos de Uso - Suporte do Sistema
+        UC21([Registrar Candidatura])
+        UC22([Gerar Match por Interesse Mútuo])
+        UC23([Gerar Notificação])
+    end
+
+    %% Associações do Candidato
+    Candidato --- UC01
+    Candidato --- UC02
+    Candidato --- UC03
+    Candidato --- UC04
+    Candidato --- UC05
+    Candidato --- UC06
+    Candidato --- UC07
+    Candidato --- UC08
+    Candidato --- UC09
+    Candidato --- UC10
+    Candidato --- UC15
+    Candidato --- UC16
+    Candidato --- UC17
+
+    %% Associações da Empresa
+    Empresa --- UC01
+    Empresa --- UC02
+    Empresa --- UC03
+    Empresa --- UC04
+    Empresa --- UC11
+    Empresa --- UC12
+    Empresa --- UC13
+    Empresa --- UC14
+    Empresa --- UC15
+    Empresa --- UC16
+    Empresa --- UC17
+
+    %% Associações do Administrador
+    Admin --- UC02
+    Admin --- UC16
+    Admin --- UC17
+    Admin --- UC18
+    Admin --- UC19
+    Admin --- UC20
+
+    %% Relacionamentos de Inclusão (Regras de Negócio)
+    UC05 -. "«extend»\n(Opcional)" .-> UC04
+    UC06 -. "«include»\n(Exibe a pontuação)" .-> UC07
+    UC08 -. "«include»\n(Se houver interesse)" .-> UC21
+    UC08 -. "«include»\n(Verifica interesse mútuo)" .-> UC22
+    UC13 -. "«include»\n(Verifica interesse mútuo)" .-> UC22
+    UC15 -. "«include»\n(Exige match)" .-> UC22
+    UC08 -. "«include»\n(Notifica a empresa)" .-> UC23
+    UC13 -. "«include»\n(Notifica o candidato)" .-> UC23
+    UC14 -. "«include»\n(Notifica o candidato)" .-> UC23
+    UC15 -. "«include»\n(Notifica o destinatário)" .-> UC23
+    UC22 -. "«include»\n(Notifica ambos)" .-> UC23
+```
+---
+### 5.3 Diagrama de Classes
+
+O diagrama de classes abaixo ilustra a estrutura das entidades do sistema, os seus atributos (variáveis) e os seus métodos principais (funções). Também demonstra as relações de multiplicidade entre as classes (ex: Uma Vaga pode ter várias Candidaturas) e o serviço de cálculo de compatibilidade (`services/compatibility.ts`). Na implementação, os três perfis (Candidato, Empresa e Administrador) compartilham a mesma tabela `users`, diferenciados pelo atributo `role`.
+
+```mermaid
+classDiagram
+    %% Relações entre as Classes (Multiplicidade)
+    Usuario "1" -- "*" Vaga : publica >
+    Usuario "1" -- "*" Interesse : registra >
+    Vaga "1" -- "*" Interesse : recebe >
+    Usuario "1" -- "*" InteresseEmpresa : avalia >
+    Vaga "1" -- "*" InteresseEmpresa : referente_a >
+    Usuario "*" -- "*" Vaga : salva >
+    Usuario "1" -- "*" Candidatura : possui >
+    Vaga "1" -- "*" Candidatura : recebe >
+    Usuario "1" -- "*" Match : participa >
+    Vaga "1" -- "*" Match : gera >
+    Match "1" -- "*" Mensagem : contem >
+    Usuario "1" -- "*" Mensagem : envia >
+    Usuario "1" -- "*" Notificacao : recebe >
+    CompatibilidadeService ..> Usuario : le perfil
+    CompatibilidadeService ..> Vaga : le requisitos
+
+    %% Classe Usuario
+    class Usuario {
+        -String id
+        -String name
+        -String email
+        -String password_hash
+        -String role
+        -boolean active
+        -String title
+        -String location
+        -String phone
+        -String salary
+        -String work_mode
+        -String[] preferred_areas
+        -String[] skills
+        -String bio
+        -String company_name
+        -DateTime created_at
+        +cadastrar(nome, email, senha, role) void
+        +autenticar(email, senha) bool
+        +recuperarSenha(email, novaSenha) void
+        +atualizarPerfil() void
+        +anexarCurriculo(pdf) void
+        +exportarDados() void
+        +excluirConta() void
+        +alterarStatusAcesso(active) void
+    }
+
+    %% Classe Vaga
+    class Vaga {
+        -String id
+        -String company_id
+        -String title
+        -String area
+        -String location
+        -String mode
+        -String level
+        -String salary
+        -int salary_min
+        -int salary_max
+        -String education
+        -int experience_years
+        -String description
+        -String requirements
+        -boolean active
+        -DateTime created_at
+        +publicar() void
+        +editar() void
+        +excluir() void
+        +listarInteressados() List
+    }
+
+    %% Classe Interesse (resposta do candidato)
+    class Interesse {
+        -String user_id
+        -String job_id
+        -String action
+        -DateTime created_at
+        +registrar(acao) void
+    }
+
+    %% Classe InteresseEmpresa (resposta da empresa)
+    class InteresseEmpresa {
+        -String company_id
+        -String candidate_id
+        -String job_id
+        -String action
+        -DateTime created_at
+        +registrar(candidatoId, acao) void
+    }
+
+    %% Classe Candidatura
+    class Candidatura {
+        -String id
+        -String candidate_id
+        -String job_id
+        -String status
+        -DateTime created_at
+        -DateTime updated_at
+        +criar() void
+        +atualizarStatus(status) void
+    }
+
+    %% Classe Match
+    class Match {
+        -String id
+        -String candidate_id
+        -String company_id
+        -String job_id
+        -DateTime created_at
+        +criarSeMutuo() Match
+    }
+
+    %% Classe Mensagem
+    class Mensagem {
+        -String id
+        -String match_id
+        -String sender_id
+        -String content
+        -DateTime created_at
+        +enviar(conteudo) void
+    }
+
+    %% Classe Notificacao
+    class Notificacao {
+        -String id
+        -String user_id
+        -String title
+        -String message
+        -String type
+        -boolean read
+        -DateTime created_at
+        +gerar(evento) void
+        +marcarComoLida() void
+        +marcarTodasComoLidas() void
+    }
+
+    %% Serviço de Compatibilidade
+    class CompatibilidadeService {
+        +calcularCompatibilidade(candidato, vaga) Resultado
+    }
+
+```
+---
+### 5.4 Diagrama de Fluxo 
+
+O fluxograma abaixo detalha o processo de **Interesse, Match e Conversa**, que é o núcleo da plataforma. Ele demonstra as validações de regras de negócio (RN) que o sistema realiza no back-end (API Express) para garantir a integridade da operação: a vaga precisa estar ativa, o match só nasce de interesse mútuo e o chat só é liberado após o match.
+
+```mermaid
+flowchart TD
+
+    %% Fase 1: Interesse do Candidato
+    A([Início: Candidato avalia uma vaga]):::startEnd --> B{Vaga ativa?}:::decision
+
+    B -- Não --> C[Bloquear Ação: Exibir Erro RN12]:::error --> Z([Fim da Operação]):::startEnd
+    B -- Sim --> D{Demonstra<br>interesse?}:::decision
+
+    D -- Não --> E[Registrar Recusa skip RN13]:::process --> Z
+    D -- Sim --> F[Registrar Interesse like RN13]:::process
+
+    %% Efetivação do Interesse
+    F --> G[Criar Candidatura Enviada RN14]:::process
+    G --> H[Notificar a Empresa: Novo Interesse RN21]:::process
+    H --> I{Empresa já demonstrou<br>interesse no candidato?}:::decision
+
+    I -- Não --> J([Fim: Aguardando Resposta da Empresa]):::startEnd
+    I -- Sim --> P
+
+    %% Fase 2: Análise da Empresa
+    J -. "Mais tarde..." .-> K([Início: Empresa analisa os interessados]):::startEnd
+    K --> L{Demonstra<br>interesse?}:::decision
+
+    L -- Não --> M[Registrar Recusa skip RN13]:::process --> Z2([Fim da Operação]):::startEnd
+    L -- Sim --> N[Registrar Interesse da Empresa RN13]:::process
+    N --> N2[Notificar o Candidato RN21]:::process
+    N2 --> O{Interesse mútuo?<br>like do candidato + like da empresa}:::decision
+
+    O -- Não --> Z2
+    O -- Sim --> P[Criar Match único por candidato e vaga RN17]:::process
+
+    %% Efetivação do Match e Chat
+    P --> Q[Notificar Candidato e Empresa: Novo Match RN21]:::process
+    Q --> R[Liberar o Chat RN19]:::process
+    R --> S[Enviar Mensagem de 1 a 2000 caracteres RN20]:::process
+    S --> T[Notificar o Destinatário RN21]:::process
+    T --> U([Fim: Conversa em Andamento]):::startEnd
+
+    %% Acompanhamento da candidatura
+    K -. "A qualquer momento" .-> V[Atualizar Etapa da Candidatura RN15]:::process
+    V --> W[Notificar o Candidato RN21]:::process
+    W --> X([Fim: Candidato Acompanha o Status]):::startEnd
+
+    %% Estilos
+    classDef startEnd fill:#2563eb,stroke:#1d4ed8,color:#ffffff;
+    classDef decision fill:#fef3c7,stroke:#d97706,color:#78350f;
+    classDef process fill:#eff6ff,stroke:#2563eb,color:#1e3a8a;
+    classDef error fill:#fee2e2,stroke:#dc2626,color:#7f1d1d;
+
+```
+---
+
+## 6. Referência Complementar
+
+#### 6.1 Estrutura do Projeto
+```
+JobKeep/
+├── public/                    # Logotipos e favicon
+├── server/
+│   ├── db.js                  # Pool de conexão com o PostgreSQL (pg)
+│   ├── index.js               # API Express: rotas, autenticação JWT e regras de negócio
+│   ├── migrate.js             # Aplica o esquema (server/schema.sql)
+│   ├── schema.sql             # Estrutura das tabelas, restrições e índices
+│   └── seed.js                # Contas e vagas de demonstração
+├── src/
+│   ├── components/            # AppErrorBoundary, Layout (menu lateral e topo) e UI
+│   ├── pages/
+│   │   ├── Auth.tsx           # Login, cadastro e recuperação de senha
+│   │   ├── Candidate.tsx      # Início, exploração e detalhes de vagas
+│   │   ├── Company.tsx        # Painel da empresa e gerenciamento de vagas
+│   │   ├── Profile.tsx        # Perfil do candidato e da empresa
+│   │   └── Activities.tsx     # Candidaturas, interessados, matches, chat,
+│   │                          # notificações, configurações e painel admin
+│   ├── services/
+│   │   └── compatibility.ts   # Cálculo de compatibilidade (RN22)
+│   ├── api.ts                 # Cliente HTTP (fetch + token)
+│   ├── main.tsx               # Rotas e proteção por perfil
+│   ├── store.tsx              # Estado global e ações que chamam a API
+│   ├── styles.css             # Estilos globais e variáveis de tema
+│   └── types.ts               # Tipos TypeScript do domínio
+├── .env.example               # Modelo das variáveis de ambiente
+├── index.html                 # Ponto de entrada do Vite
+├── package.json               # Dependências e scripts
+└── vite.config.ts             # Configuração do Vite (proxy /api -> API)
 ```
 
-O protótipo visual inicial foi desenvolvido no Google Stitch: [JobKeep - Google Stitch](https://stitch.withgoogle.com/projects/6388832986023546831).
+**Scripts disponíveis**
+| Comando | Descrição |
+| :--- | :--- |
+| `npm run dev` | Inicia o frontend (Vite) em `http://localhost:5173`. |
+| `npm run dev:api` | Inicia a API em `http://localhost:3001` com recarga automática (`node --watch`). |
+| `npm run build` | Verifica os tipos (`tsc -b`) e gera a compilação de produção do frontend. |
+| `npm run preview` | Serve localmente a compilação de produção. |
+| `npm run db:migrate` | Cria ou atualiza as tabelas a partir de `server/schema.sql`. |
+| `npm run db:seed` | Carrega as contas e vagas de demonstração. |
+
+---
+#### 6.2 Endpoints da API
+Todas as rotas têm o prefixo `/api`. As rotas protegidas exigem o cabeçalho `Authorization: Bearer <token>`, obtido no login ou no cadastro. Os erros retornam um JSON no formato `{ "error": "mensagem" }`, com os códigos `400` (validação), `401` (sessão inválida), `403` (sem permissão ou conta desativada), `404` (não encontrado), `409` (e-mail já cadastrado) e `503` (falha de acesso ao banco).
+
+| Método | Rota | Perfil | Descrição | Requisito |
+| :--- | :--- | :--- | :--- | :--- |
+| GET | `/health` | Público | Verifica a conexão da API com o banco. | — |
+| POST | `/auth/register` | Público | Cria uma conta de candidato ou empresa e retorna o token. | RF01, RF02 |
+| POST | `/auth/login` | Público | Autentica e retorna o token e o usuário. | RF03 |
+| POST | `/auth/recover` | Público | Redefine a senha (simulação, sem e-mail). | RF04 |
+| GET | `/bootstrap` | Autenticado | Carrega os dados visíveis ao usuário (vagas, interesses, candidaturas, matches, mensagens e notificações). | RN07 |
+| PATCH | `/me` | Autenticado | Atualiza o perfil (inclusive o currículo). | RF05, RF06, RF07 |
+| DELETE | `/me` | Autenticado | Exclui a própria conta e os dados relacionados. | RF17 |
+| POST | `/jobs` | Empresa | Cria uma vaga. | RF08 |
+| PUT | `/jobs/:id` | Empresa | Edita uma vaga própria. | RF08 |
+| DELETE | `/jobs/:id` | Empresa | Exclui uma vaga própria. | RF08 |
+| PUT | `/jobs/:id/interest` | Candidato | Registra interesse (`like`) ou recusa (`skip`); cria candidatura e match, se mútuo. | RF10, RF12 |
+| PUT | `/jobs/:id/saved` | Candidato | Salva a vaga. | RF10 |
+| DELETE | `/jobs/:id/saved` | Candidato | Remove a vaga dos salvos. | RF10 |
+| PUT | `/jobs/:id/company-interest` | Empresa | Registra interesse ou recusa em um candidato; cria match, se mútuo. | RF11, RF12 |
+| GET | `/jobs/:id/interested` | Empresa | Lista os candidatos interessados em uma vaga própria. | RF11 |
+| PATCH | `/applications/:id` | Empresa | Atualiza o status da candidatura. | RF14 |
+| POST | `/matches/:id/messages` | Autenticado | Envia uma mensagem em um match do qual participa. | RF13 |
+| PATCH | `/notifications/:id/read` | Autenticado | Marca uma notificação como lida. | RF16 |
+| POST | `/notifications/read-all` | Autenticado | Marca todas as notificações como lidas. | RF16 |
+| GET | `/admin/overview` | Administrador | Lista todas as contas e vagas. | RF18 |
+| PATCH | `/admin/users/:id/active` | Administrador | Ativa ou desativa uma conta (exceto a própria). | RF18, RN06 |
+| DELETE | `/admin/users/:id` | Administrador | Exclui uma conta (exceto a própria). | RF18, RN06 |
+| DELETE | `/admin/jobs/:id` | Administrador | Exclui uma vaga. | RF18 |
+| POST | `/admin/demo/restore` | Administrador | Restaura os dados de demonstração. | RF18, RN23 |
+
+---
+#### 6.3 Limitações Conhecidas e Próximos Passos
+Este projeto é um protótipo demonstrativo. Os pontos abaixo devem ser tratados antes de qualquer uso em produção:
+
+* **Recuperação de senha sem verificação (RF04):** a rota `/auth/recover` redefine a senha de qualquer e-mail informado, sem confirmar a titularidade. Em produção, deve ser substituída por um fluxo com token temporário enviado por e-mail.
+* **Sessão no navegador (RNF15):** o token JWT fica no `localStorage` e não há revogação nem renovação (validade de 7 dias). A desativação da conta, porém, é verificada a cada requisição (RN04).
+* **Currículo no banco (RF06):** o PDF é guardado como data URL em uma coluna de texto, e o tipo e o tamanho (1,5 MB) são validados apenas no frontend; a API limita o corpo da requisição a 3 MB. Uma evolução natural é usar armazenamento de arquivos com validação no servidor.
+* **Carga de dados (RNF08):** após cada ação o frontend recarrega todos os dados do usuário via `/bootstrap`, o que inclui os currículos disponíveis. Isso é adequado para a demonstração, mas deve ser otimizado (paginação e carregamento sob demanda) para um volume maior.
+* **Painel administrativo (RF18):** o total de matches exibido para o Administrador considera apenas os matches em que ele próprio participa (sempre zero). O campo `jobs.active` existe no banco, mas ainda não há controle para ativar ou desativar vagas na interface.
+* **Qualidade e operação (RNF03, RNF12):** não há suíte de testes automatizados, limitação de requisições (rate limiting) nem backup automatizado do PostgreSQL. Várias dependências usam a versão `latest` no `package.json` (o `package-lock.json` fixa as versões instaladas).
+* **Ambiente (RNF06):** a API e o frontend usam HTTP em desenvolvimento; em produção é necessário HTTPS, além de variáveis de ambiente seguras e um `JWT_SECRET` forte.
+* **Fora do escopo atual (RNF04):** aplicativo mobile em Flutter, envio real de e-mails e entidades normalizadas previstas no modelo conceitual (habilidades, conversas).
