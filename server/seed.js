@@ -1,5 +1,6 @@
 import bcrypt from "bcryptjs";
 import { pool } from "./db.js";
+import { calculateCompatibility, MINIMUM_MATCH_SCORE } from "./compatibility.js";
 
 const demoPassword = "JobKeep123!";
 
@@ -22,6 +23,8 @@ export async function seedDemo({ reset = false } = {}) {
         title: "Product Designer",
         location: "São Paulo, SP",
         salary: "R$ 8.000",
+        salaryMin: 5000,
+        salaryMax: 10000,
         workMode: "Híbrido",
         skills: ["Figma", "Design System", "Pesquisa UX", "Prototipação"],
         preferredAreas: ["Design", "Produto"],
@@ -56,6 +59,8 @@ export async function seedDemo({ reset = false } = {}) {
         title: "UX Researcher",
         location: "Campinas, SP",
         salary: "R$ 7.500",
+        salaryMin: 5000,
+        salaryMax: 8500,
         workMode: "Remoto",
         skills: ["Pesquisa UX", "Entrevistas", "Usabilidade", "Figma"],
         preferredAreas: ["Design", "Pesquisa"],
@@ -106,10 +111,10 @@ export async function seedDemo({ reset = false } = {}) {
     for (const user of demoUsers) {
       const saved = await client.query(
         `INSERT INTO users (
-          name, email, password_hash, role, title, location, salary, work_mode,
+          name, email, password_hash, role, title, location, salary, salary_min, salary_max, work_mode,
           skills, preferred_areas, bio, experience, education, experience_items,
           education_items, company_name, industry, website, company_size
-        ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19)
+        ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21)
         ON CONFLICT (email) DO UPDATE SET email = EXCLUDED.email
         RETURNING id`,
         [
@@ -120,6 +125,8 @@ export async function seedDemo({ reset = false } = {}) {
           user.title ?? null,
           user.location ?? null,
           user.salary ?? null,
+          user.salaryMin ?? null,
+          user.salaryMax ?? null,
           user.workMode ?? null,
           user.skills ?? [],
           user.preferredAreas ?? [],
@@ -196,8 +203,8 @@ export async function seedDemo({ reset = false } = {}) {
         : await client.query(
             `INSERT INTO jobs (
           company_id, title, area, location, mode, level, salary, salary_min,
-          salary_max, education, experience_years, description, requirements
-        ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)
+          salary_max, salary_confidential, education, experience_years, description, requirements
+        ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, FALSE, $10, $11, $12, $13)
         RETURNING id`,
             [
               users["ana@demo.jobkeep.local"],
@@ -244,25 +251,40 @@ export async function seedDemo({ reset = false } = {}) {
         jobIds[0],
       ],
     );
-    const match = await client.query(
-      `INSERT INTO matches (candidate_id, company_id, job_id)
-       VALUES ($1, $2, $3) ON CONFLICT (candidate_id, job_id) DO UPDATE SET job_id = EXCLUDED.job_id
-       RETURNING id`,
-      [
-        users["mariana@demo.jobkeep.local"],
-        users["ana@demo.jobkeep.local"],
-        jobIds[0],
-      ],
+    const [candidateRecord, jobRecord] = await Promise.all([
+      client.query(
+        `SELECT salary, salary_min AS "salaryMin", salary_max AS "salaryMax",
+          skills, work_mode AS "workMode", preferred_areas AS "preferredAreas",
+          experience, experience_items AS experiences, education,
+          education_items AS "educationItems", location
+         FROM users WHERE id = $1`,
+        [users["mariana@demo.jobkeep.local"]],
+      ),
+      client.query(
+        `SELECT salary, salary_min AS "salaryMin", salary_max AS "salaryMax",
+          mode, level, area, location, requirements, education,
+          experience_years AS "experienceYears"
+         FROM jobs WHERE id = $1`,
+        [jobIds[0]],
+      ),
+    ]);
+    const compatibility = calculateCompatibility(
+      candidateRecord.rows[0],
+      jobRecord.rows[0],
     );
-    await client.query(
-      `INSERT INTO messages (match_id, sender_id, content)
-       SELECT $1, $2, $3 WHERE NOT EXISTS (SELECT 1 FROM messages WHERE match_id = $1)`,
-      [
-        match.rows[0].id,
-        users["ana@demo.jobkeep.local"],
-        "Olá, Mariana! Gostamos do seu perfil e queremos conversar sobre a vaga.",
-      ],
-    );
+    if (compatibility.score >= MINIMUM_MATCH_SCORE) {
+      const match = await client.query(
+        `INSERT INTO matches (candidate_id, company_id, job_id)
+         VALUES ($1, $2, $3) ON CONFLICT (candidate_id, job_id)
+         DO UPDATE SET job_id = EXCLUDED.job_id RETURNING id`,
+        [users["mariana@demo.jobkeep.local"], users["ana@demo.jobkeep.local"], jobIds[0]],
+      );
+      await client.query(
+        `INSERT INTO messages (match_id, sender_id, content)
+         SELECT $1, $2, $3 WHERE NOT EXISTS (SELECT 1 FROM messages WHERE match_id = $1)`,
+        [match.rows[0].id, users["ana@demo.jobkeep.local"], "Olá, Mariana! Gostamos do seu perfil e queremos conversar sobre a vaga."],
+      );
+    }
     await client.query("COMMIT");
     return { accounts: demoUsers.length, jobs: jobs.length };
   } catch (error) {

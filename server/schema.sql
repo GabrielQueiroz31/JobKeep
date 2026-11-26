@@ -8,6 +8,8 @@ CREATE TABLE IF NOT EXISTS users (
   location TEXT,
   phone TEXT,
   salary TEXT,
+  salary_min INTEGER,
+  salary_max INTEGER,
   work_mode TEXT,
   preferred_areas TEXT[] NOT NULL DEFAULT '{}',
   bio TEXT,
@@ -29,6 +31,13 @@ CREATE TABLE IF NOT EXISTS users (
 );
 
 ALTER TABLE users ADD COLUMN IF NOT EXISTS preferred_areas TEXT[] NOT NULL DEFAULT '{}';
+ALTER TABLE users ADD COLUMN IF NOT EXISTS salary_min INTEGER;
+ALTER TABLE users ADD COLUMN IF NOT EXISTS salary_max INTEGER;
+ALTER TABLE users DROP CONSTRAINT IF EXISTS users_salary_range_check;
+ALTER TABLE users ADD CONSTRAINT users_salary_range_check CHECK (
+  (salary_min IS NULL AND salary_max IS NULL) OR
+  (salary_min IS NOT NULL AND salary_max IS NOT NULL AND salary_min >= 0 AND salary_max >= salary_min)
+);
 ALTER TABLE users ADD COLUMN IF NOT EXISTS experience_items JSONB NOT NULL DEFAULT '[]';
 ALTER TABLE users ADD COLUMN IF NOT EXISTS education_items JSONB NOT NULL DEFAULT '[]';
 ALTER TABLE users ADD COLUMN IF NOT EXISTS resume_name TEXT;
@@ -50,6 +59,7 @@ CREATE TABLE IF NOT EXISTS jobs (
   salary TEXT NOT NULL DEFAULT '',
   salary_min INTEGER,
   salary_max INTEGER,
+  salary_confidential BOOLEAN NOT NULL DEFAULT FALSE,
   education TEXT,
   experience_years INTEGER,
   description TEXT NOT NULL,
@@ -60,6 +70,12 @@ CREATE TABLE IF NOT EXISTS jobs (
 
 ALTER TABLE jobs ADD COLUMN IF NOT EXISTS salary_min INTEGER;
 ALTER TABLE jobs ADD COLUMN IF NOT EXISTS salary_max INTEGER;
+ALTER TABLE jobs ADD COLUMN IF NOT EXISTS salary_confidential BOOLEAN NOT NULL DEFAULT FALSE;
+ALTER TABLE jobs DROP CONSTRAINT IF EXISTS jobs_salary_range_check;
+ALTER TABLE jobs ADD CONSTRAINT jobs_salary_range_check CHECK (
+  (salary_min IS NULL AND salary_max IS NULL) OR
+  (salary_min IS NOT NULL AND salary_max IS NOT NULL AND salary_min >= 0 AND salary_max >= salary_min)
+);
 ALTER TABLE jobs ADD COLUMN IF NOT EXISTS education TEXT;
 ALTER TABLE jobs ADD COLUMN IF NOT EXISTS experience_years INTEGER;
 ALTER TABLE jobs ADD COLUMN IF NOT EXISTS active BOOLEAN NOT NULL DEFAULT TRUE;

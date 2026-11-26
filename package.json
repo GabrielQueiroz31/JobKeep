@@ -4,10 +4,12 @@
   "version": "1.0.0",
   "type": "module",
   "scripts": {
-    "dev": "vite",
+    "dev": "vite --config frontend/vite.config.ts frontend",
+    "dev:web": "npm run dev",
     "dev:api": "node --watch server/index.js",
-    "build": "tsc -b && vite build",
-    "preview": "vite preview",
+    "build": "tsc -b frontend/tsconfig.json && vite build --config frontend/vite.config.ts frontend",
+    "test": "node --test server/compatibility.test.js",
+    "preview": "vite preview --config frontend/vite.config.ts frontend",
     "db:migrate": "node server/migrate.js",
     "db:seed": "node server/seed.js"
   },

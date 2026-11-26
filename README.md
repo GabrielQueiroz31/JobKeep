@@ -1,6 +1,6 @@
 # JobKeep - Plataforma de Recrutamento e Conexão entre Talentos e Empresas
 
-O **JobKeep** é uma aplicação web desenvolvida com **React**, **TypeScript** e **Node.js** com foco em aproximar profissionais e empresas por meio de oportunidades alinhadas a habilidades, experiência e preferências de trabalho. O sistema foi criado com o objetivo de tornar o processo de recrutamento mais transparente e eficiente, oferecendo uma interface simples, organizada e responsiva tanto para quem busca uma vaga quanto para quem precisa contratar.
+O **JobKeep** é uma plataforma com frontend web em **React** e **TypeScript**, aplicativo mobile em **Flutter** e API em **Node.js/Express**. Ela aproxima profissionais e empresas por meio de oportunidades alinhadas a habilidades, experiência e preferências de trabalho.
 
 A plataforma permite realizar as operações essenciais de um processo seletivo: cadastro e perfil de candidatos e empresas, publicação e gerenciamento de vagas, recomendação de oportunidades por uma estimativa de compatibilidade, demonstração de interesse, criação de **match** quando o interesse é mútuo, chat entre as partes, acompanhamento de candidaturas e notificações. Os dados são persistidos em um banco **PostgreSQL**, acessado por uma API **Express** protegida por autenticação **JWT**.
 
@@ -8,12 +8,13 @@ A plataforma permite realizar as operações essenciais de um processo seletivo:
 
 ## Como Executar o Projeto Localmente
 
-Para rodar este projeto na sua máquina, será necessário ter instalado o **Node.js** (com o npm) e o banco de dados **PostgreSQL**. O frontend e a API são executados em dois processos separados.
+Para rodar o projeto web e a API, instale **Node.js** (com npm) e **PostgreSQL**. O aplicativo Flutter também pode ser executado no Android ou iOS com o Flutter SDK instalado.
 
 ### Pré-Requisitos 
 * **Node.js** (v20.19 ou superior, ou v22.12 ou superior) e **npm**.
-* **PostgreSQL** (v13 ou superior, pois o esquema utiliza `gen_random_uuid()`) instalado e a rodar na porta `5432` (padrão).
+* **PostgreSQL** (v13 ou superior, pois o esquema utiliza `gen_random_uuid()`) instalado e em execução na porta `5432` (padrão).
 * **Git** instalado na máquina.
+* Para o app: **Flutter SDK** (Dart 3.8+) e Android Studio/Android SDK; para iOS, macOS com Xcode.
 
 ### Passo 1: Clonar o Repositório
 
@@ -32,8 +33,8 @@ Diferente de um projeto com dump, o JobKeep cria a estrutura das tabelas por **m
 
 * 1 - Abra o terminal (Prompt de Comando, PowerShell ou Terminal).
 
-* 2 - Conecte-se ao PostgreSQL usando o seu usuário principal (geralmente `postgres`): 
-```
+* 2 - Conecte-se ao PostgreSQL usando o seu usuário (geralmente `postgres`):
+```bash
 psql -U postgres
 ```
 * 3 - Crie o banco de dados. Se ele já existir de testes anteriores e você quiser recomeçar do zero, apague-o antes (**atenção: isso remove todos os dados**). Dentro do terminal interativo do `psql`, digite:
@@ -63,17 +64,17 @@ Copy-Item .env.example .env
 | `PGPORT` | Não | `5432` | Porta do PostgreSQL. |
 | `PGDATABASE` | Não | `jobkeep` | O mesmo nome que criou no Passo 2. |
 | `PGUSER` | Não | `postgres` | O seu usuário do PostgreSQL. |
-| `PGPASSWORD` | **Sim** | — | A sua senha do PostgreSQL. |
-| `JWT_SECRET` | **Sim** | — | Chave usada para assinar os tokens de sessão. A API **não inicia** sem ela. |
-| `API_PORT` | Não | `3001` | Porta da API. Se alterar, ajuste também o `proxy` em `vite.config.ts`. |
+| `PGPASSWORD` | **Sim** | — | A senha do usuário PostgreSQL configurado em `PGUSER`. |
+| `JWT_SECRET` | **Sim** | — | Chave aleatória usada para assinar sessões. A API **não inicia** sem ela. |
+| `API_PORT` | Não | `3001` | Porta da API. Se alterar, ajuste também o `proxy` em `frontend/vite.config.ts`. |
 | `WEB_ORIGIN` | Não | `http://localhost:5173` | Origem do frontend permitida pelo CORS. |
 | `PGSSL` | Não | `false` | Defina como `true` para conectar ao PostgreSQL com SSL. |
 
-* 3 - Gere uma chave aleatória para o `JWT_SECRET`. Por exemplo, no terminal:
+* 3 - Preencha `PGPASSWORD` com a senha do PostgreSQL e gere uma chave aleatória para `JWT_SECRET`. No Windows PowerShell, use:
 ```bash
-node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"
+node -e "console.log(require('crypto').randomBytes(48).toString('hex'))"
 ```
-> O `.env` é local e ignorado pelo Git. Não cole a senha no código nem a envie em mensagens.
+Copie o resultado para `JWT_SECRET` no `.env`. O `.env` é local e ignorado pelo Git; não compartilhe senhas nem chaves secretas.
 
 * 4 - Instale as dependências:
 ```bash
@@ -91,7 +92,7 @@ O terminal deve exibir `Esquema JobKeep criado/atualizado com sucesso.` Em segui
 npm run db:seed
 ```
 
-### Passo 5: Acessar a Aplicação
+### Passo 5: Iniciar a API e o site
 
 Abra **dois terminais** na raiz do projeto e mantenha ambos abertos.
 
@@ -103,7 +104,7 @@ No segundo, inicie o frontend:
 ```bash
 npm run dev
 ```
-Os servidores estarão ativos! Agora, basta abrir o seu navegador de preferência e acessar:
+Com os dois processos ativos, abra no navegador:
 ```
 http://localhost:5173
 ```
@@ -112,6 +113,33 @@ A API fica em `http://localhost:3001`. Para conferir se ela está conectada ao b
 Para validar a compilação de produção do frontend:
 ```bash
 npm run build
+```
+
+### Executar o aplicativo mobile
+
+O app está em `mobile/` e usa a mesma API e o mesmo PostgreSQL. Mantenha a API (`npm run dev:api`) rodando e abra outro terminal na raiz do projeto. Para um emulador Android:
+
+```bash
+cd mobile
+flutter pub get
+flutter run --dart-define=API_BASE_URL=http://10.0.2.2:3001/api/
+```
+
+`10.0.2.2` é o endereço do computador visto pelo emulador Android. Para o simulador iOS, use `http://127.0.0.1:3001/api/`. Em um celular físico Android ou iOS, use o IP local do computador na mesma rede Wi-Fi, por exemplo `http://192.168.1.20:3001/api/`, e permita conexões à porta 3001 no firewall. Em produção, configure uma URL HTTPS. Os tokens mobile ficam no armazenamento seguro do dispositivo.
+
+No simulador iOS, rode dentro de `mobile/`:
+
+```bash
+flutter run --dart-define=API_BASE_URL=http://127.0.0.1:3001/api/
+```
+
+Comandos para conferir o app:
+
+```bash
+cd mobile
+flutter analyze
+flutter test
+flutter build apk --dart-define=API_BASE_URL=https://SUA-API/api/
 ```
 
 ### Passo 6: Informações de Entrada
@@ -128,6 +156,16 @@ Utilize essas informações para entrar no sistema (disponíveis após o `npm ru
 
 > **Roteiro rápido para testar o match:** entre como **Ana (Empresa)**, acesse *Candidatos*, selecione a vaga **UX Researcher Pleno** e demonstre interesse em **Rafael**. Como ele já havia demonstrado interesse na vaga, o match é criado e o chat é liberado para as duas contas. O match entre Mariana e Ana já existe nos dados de demonstração.
 
+### Compatibilidade, salário e confirmação de Match
+
+O percentual usa pesos de **35% para habilidades**, **25% para experiência**, **15% para formação**, **15% para salário** e **10% para preferências**. O peso total é 100%; quando um dado do perfil não foi informado, o critério aparece como “N/D” e conta provisoriamente como neutro (50%), com a cobertura do cálculo indicada na tela. Assim, informações ausentes não viram automaticamente reprovação, e um perfil completo que atende aos requisitos pode chegar a 100%.
+
+Candidatos e empresas podem informar faixas salariais mínima e máxima. A pontuação salarial compara a interseção das faixas: oferta contida na pretensão vale 100%, sobreposição parcial é proporcional e ausência de interseção vale 0%. A empresa pode marcar a faixa da vaga como confidencial; nesse caso, o valor não é exibido ao candidato.
+
+O interesse continua sendo uma ação explícita de cada parte. O Match é criado somente para a mesma vaga quando há interesse mútuo e a compatibilidade calculada pelo servidor é de pelo menos **50%**. Um Match novo abre uma confirmação animada, com acesso direto ao chat. A pontuação mínima está definida em `server/compatibility.js` (`MINIMUM_MATCH_SCORE`) e os pesos estão em `frontend/src/services/compatibility.ts` e `server/compatibility.js`.
+
+Para validar o projeto, execute `npm test` e `npm run build` na raiz. Para análise estática e testes do app, execute `flutter analyze` e `flutter test` dentro de `mobile/`.
+
 ---
 ## Especificação de Requisitos de Software
 Especificação de Requisitos de Software (ERS)  
@@ -136,11 +174,11 @@ Estrutura Baseada na ISO/IEC/IEEE 29148:2018
 ## 1. Introdução
 
 #### 1.1 Escopo do Sistema
-Este documento define os requisitos para a aplicação **JobKeep**, que tem como escopo a intermediação entre profissionais e empresas em processos de recrutamento por meio de uma aplicação web. A plataforma será responsável pelo cadastro de contas e perfis, pela publicação de vagas, pela recomendação de oportunidades segundo uma estimativa de compatibilidade e pelo registro do interesse entre as partes.  
+Este documento define os requisitos para a aplicação **JobKeep**, que intermedeia processos de recrutamento por meio de interfaces web e mobile. A plataforma cadastra contas e perfis, publica vagas, recomenda oportunidades por compatibilidade e registra o interesse entre as partes.
 
 O sistema também permitirá a criação de matches (quando há interesse mútuo entre candidato e empresa para uma mesma vaga), a troca de mensagens entre as partes, o acompanhamento das candidaturas por status e o envio de notificações sobre os eventos do processo. Há ainda um painel administrativo para gerenciamento de contas e vagas.  
 
-A aplicação será desenvolvida utilizando **React** e **TypeScript** (com Vite e Tailwind CSS) no front-end, **Node.js** com **Express** no back-end e **PostgreSQL** para o armazenamento dos dados. O aplicativo mobile em Flutter está **fora do escopo** desta versão.
+A aplicação web utiliza **React**, **TypeScript**, **Vite** e **Tailwind CSS**; o aplicativo mobile utiliza **Flutter**. Ambos consomem a mesma API **Node.js/Express** e o mesmo banco **PostgreSQL**.
 
 #### 1.2 Propósito
 O projeto JobKeep tem como propósito desenvolver uma aplicação web capaz de tornar o recrutamento mais prático, transparente e orientado à compatibilidade entre as habilidades, a experiência e as preferências do profissional e os requisitos da vaga.  
@@ -237,9 +275,9 @@ O sistema deve realizar as seguintes funções principais:
 | ID | Título | Descrição | Prioridade |
 | :--- | :--- | :--- | :--- |
 | **RNF01** | Interface Intuitiva | A interface deve ser simples, limpa e padronizada (menu lateral por perfil, formulários guiados e estados vazios explicativos), permitindo que candidatos e empresas operem o sistema com o mínimo de treinamento. É uma diretriz de UX que deve continuar sendo avaliada com usuários. | Média |
-| **RNF02** | Responsividade | O layout deve se adaptar a diferentes larguras de tela, com menu lateral recolhível em telas pequenas. Trata-se de uma interface web responsiva, o que não equivale a um aplicativo mobile. | Média |
+| **RNF02** | Responsividade | A interface web deve se adaptar a diferentes larguras; o app mobile deve oferecer navegação nativa adequada a Android e iOS. | Média |
 | **RNF03** | Compatibilidade com Navegadores | A aplicação deve ser acessível em navegadores modernos (Google Chrome, Firefox, Edge) sem instalação de software adicional. A compilação de produção é verificada com `npm run build`; ainda faltam testes sistemáticos em cada navegador. | Alta |
-| **RNF04** | Aplicativo Mobile | O aplicativo mobile compatível com Android e iOS (Flutter) está **fora do escopo atual**, conforme decisão do projeto. | Baixa |
+| **RNF04** | Aplicativo Mobile | O aplicativo Flutter deve oferecer acesso mobile às principais funções para candidatos e empresas em Android e iOS, consumindo a API compartilhada. | Alta |
 ---
 #### Módulo de Segurança e Privacidade
 | ID | Título | Descrição | Prioridade |
@@ -264,7 +302,7 @@ O sistema deve realizar as seguintes funções principais:
 #### Módulo de Ambiente, Proteção e Identidade Visual
 | ID | Título | Descrição | Prioridade |
 | :--- | :--- | :--- | :--- |
-| **RNF13** | Tecnologias Base | O front-end deve ser desenvolvido com **React**, **TypeScript**, **Vite**, **Tailwind CSS** e **React Router**; a API com **Node.js** e **Express**; e os dados devem ser armazenados em **PostgreSQL**, acessado pelo pacote `pg`. | Alta |
+| **RNF13** | Tecnologias Base | O web usa **React**, **TypeScript**, **Vite**, **Tailwind CSS** e **React Router**; o mobile usa **Flutter**; a API usa **Node.js/Express** e os dados ficam em **PostgreSQL** via `pg`. | Alta |
 | **RNF14** | Proteção de Banco de Dados | Todas as consultas SQL devem usar parâmetros (`$1`, `$2`, ...) em vez de concatenar valores, evitando ataques de injeção de SQL (SQL Injection). Nas atualizações dinâmicas de perfil e de vaga, apenas colunas de uma lista permitida podem ser alteradas. | Alta |
 | **RNF15** | Gestão de Sessões e Autorização | A sessão deve ser controlada por **JWT** assinado com o `JWT_SECRET` e com validade de 7 dias, enviado no cabeçalho `Authorization: Bearer`. A cada requisição a API confirma que a conta existe, está ativa e possui o perfil exigido pela rota. | Alta |
 | **RNF16** | Identidade Visual | A interface deve seguir uma identidade visual consistente, com as fontes **DM Sans** e **Manrope** e a paleta de marca em azul (`#2563EB`) e roxo (`#7C3AED`), definidas em variáveis CSS e no Tailwind. | Média |
@@ -912,46 +950,62 @@ flowchart TD
 ## 6. Referência Complementar
 
 #### 6.1 Estrutura do Projeto
-```
+
+```text
 JobKeep/
-├── public/                    # Logotipos e favicon
-├── server/
-│   ├── db.js                  # Pool de conexão com o PostgreSQL (pg)
-│   ├── index.js               # API Express: rotas, autenticação JWT e regras de negócio
-│   ├── migrate.js             # Aplica o esquema (server/schema.sql)
-│   ├── schema.sql             # Estrutura das tabelas, restrições e índices
-│   └── seed.js                # Contas e vagas de demonstração
-├── src/
-│   ├── components/            # AppErrorBoundary, Layout (menu lateral e topo) e UI
-│   ├── pages/
-│   │   ├── Auth.tsx           # Login, cadastro e recuperação de senha
-│   │   ├── Candidate.tsx      # Início, exploração e detalhes de vagas
-│   │   ├── Company.tsx        # Painel da empresa e gerenciamento de vagas
-│   │   ├── Profile.tsx        # Perfil do candidato e da empresa
-│   │   └── Activities.tsx     # Candidaturas, interessados, matches, chat,
-│   │                          # notificações, configurações e painel admin
-│   ├── services/
-│   │   └── compatibility.ts   # Cálculo de compatibilidade (RN22)
-│   ├── api.ts                 # Cliente HTTP (fetch + token)
-│   ├── main.tsx               # Rotas e proteção por perfil
-│   ├── store.tsx              # Estado global e ações que chamam a API
-│   ├── styles.css             # Estilos globais e variáveis de tema
-│   └── types.ts               # Tipos TypeScript do domínio
-├── .env.example               # Modelo das variáveis de ambiente
-├── index.html                 # Ponto de entrada do Vite
-├── package.json               # Dependências e scripts
-└── vite.config.ts             # Configuração do Vite (proxy /api -> API)
+|-- frontend/                 # Aplicação web React + TypeScript + Vite
+|   |-- public/               # Logotipos e favicon
+|   |-- src/
+|   |   |-- components/       # Layout, componentes de interface e match
+|   |   |-- pages/            # Login, perfis, vagas, candidaturas, chat e admin
+|   |   |-- services/         # Compatibilidade e normalização
+|   |   |-- api.ts            # Cliente HTTP do frontend
+|   |   |-- main.tsx          # Rotas e protecao por perfil
+|   |   |-- store.tsx         # Estado global conectado a API
+|   |   `-- styles.css        # Estilos globais
+|   |-- index.html
+|   |-- vite.config.ts        # Proxy /api -> API
+|   |-- tailwind.config.js
+|   `-- tsconfig*.json
+|-- mobile/                   # Aplicativo Flutter para Android e iOS
+|   |-- android/
+|   |-- ios/
+|   |-- lib/
+|   |   |-- data/             # Cliente HTTP e sessão segura
+|   |   |-- screens/          # Acesso, vagas, candidatos, perfil e chat
+|   |   |-- services/         # Compatibilidade
+|   |   `-- app.dart
+|   |-- test/                 # Testes de widgets e compatibilidade
+|   `-- pubspec.yaml
+|-- server/                   # API Express, migrações e PostgreSQL
+|-- .env.example
+|-- package.json              # Scripts web/API e dependências Node
+`-- README.md
 ```
 
-**Scripts disponíveis**
+O app mobile e o frontend web usam a mesma API Express e o mesmo PostgreSQL. O mobile guarda o token de sessão no armazenamento seguro do dispositivo.
+
+**Scripts disponíveis na raiz**
+
 | Comando | Descrição |
 | :--- | :--- |
 | `npm run dev` | Inicia o frontend (Vite) em `http://localhost:5173`. |
 | `npm run dev:api` | Inicia a API em `http://localhost:3001` com recarga automática (`node --watch`). |
-| `npm run build` | Verifica os tipos (`tsc -b`) e gera a compilação de produção do frontend. |
-| `npm run preview` | Serve localmente a compilação de produção. |
+| `npm run build` | Verifica os tipos e gera a compilação de produção do frontend. |
+| `npm test` | Executa testes de compatibilidade da API. |
+| `npm run preview` | Serve localmente a compilação de produção do frontend. |
 | `npm run db:migrate` | Cria ou atualiza as tabelas a partir de `server/schema.sql`. |
 | `npm run db:seed` | Carrega as contas e vagas de demonstração. |
+
+**Scripts do app mobile** (execute dentro de `mobile/`)
+
+| Comando | Descrição |
+| :--- | :--- |
+| `flutter pub get` | Instala dependências Flutter. |
+| `flutter analyze` | Analisa estaticamente o código Dart. |
+| `flutter test` | Executa testes de widgets e unidade. |
+| `flutter run --dart-define=API_BASE_URL=http://10.0.2.2:3001/api/` | Inicia no emulador Android conectado à API local. |
+| `flutter build apk --dart-define=API_BASE_URL=https://SUA-API/api/` | Gera APK para distribuição, usando API HTTPS. |
 
 ---
 #### 6.2 Endpoints da API
@@ -993,6 +1047,6 @@ Este projeto é um protótipo demonstrativo. Os pontos abaixo devem ser tratados
 * **Currículo no banco (RF06):** o PDF é guardado como data URL em uma coluna de texto, e o tipo e o tamanho (1,5 MB) são validados apenas no frontend; a API limita o corpo da requisição a 3 MB. Uma evolução natural é usar armazenamento de arquivos com validação no servidor.
 * **Carga de dados (RNF08):** após cada ação o frontend recarrega todos os dados do usuário via `/bootstrap`, o que inclui os currículos disponíveis. Isso é adequado para a demonstração, mas deve ser otimizado (paginação e carregamento sob demanda) para um volume maior.
 * **Painel administrativo (RF18):** o total de matches exibido para o Administrador considera apenas os matches em que ele próprio participa (sempre zero). O campo `jobs.active` existe no banco, mas ainda não há controle para ativar ou desativar vagas na interface.
-* **Qualidade e operação (RNF03, RNF12):** não há suíte de testes automatizados, limitação de requisições (rate limiting) nem backup automatizado do PostgreSQL. Várias dependências usam a versão `latest` no `package.json` (o `package-lock.json` fixa as versões instaladas).
+* **Qualidade e operação (RNF03, RNF12):** há testes iniciais de compatibilidade da API e testes Flutter, mas ainda falta ampliar a cobertura dos fluxos completos. Também não há limitação de requisições (rate limiting) nem backup automatizado do PostgreSQL. Várias dependências usam a versão `latest` no `package.json` (o `package-lock.json` fixa as versões instaladas).
 * **Ambiente (RNF06):** a API e o frontend usam HTTP em desenvolvimento; em produção é necessário HTTPS, além de variáveis de ambiente seguras e um `JWT_SECRET` forte.
-* **Fora do escopo atual (RNF04):** aplicativo mobile em Flutter, envio real de e-mails e entidades normalizadas previstas no modelo conceitual (habilidades, conversas).
+* **Evolução do mobile (RNF04):** o app cobre acesso, vagas, interesses, perfis básicos, candidaturas, matches e chat; notificações e administração ainda podem ser adicionadas. Envio real de e-mails e entidades normalizadas previstas no modelo conceitual também permanecem pendentes.

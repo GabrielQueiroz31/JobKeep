@@ -5,6 +5,7 @@ import bcrypt from "bcryptjs";
 import jwt from "jsonwebtoken";
 import { pool } from "./db.js";
 import { seedDemo } from "./seed.js";
+import { calculateCompatibility, MINIMUM_MATCH_SCORE } from "./compatibility.js";
 
 const app = express();
 const port = Number(process.env.API_PORT || 3001);
@@ -20,6 +21,7 @@ app.use(express.json({ limit: "3mb" }));
 
 const userColumns = `
   id, name, email, role, title, location, phone, salary,
+  salary_min AS "salaryMin", salary_max AS "salaryMax",
   work_mode AS "workMode", preferred_areas AS "preferredAreas", bio, skills,
   experience, education, experience_items AS experiences,
   education_items AS "educationItems",
@@ -187,11 +189,29 @@ app.post("/api/auth/recover", async (req, res) => {
 
 app.get("/api/bootstrap", auth(), async (req, res) => {
   try {
+    // Reavalia interesses mútuos já existentes para que a redução do limite
+    // de compatibilidade também libere matches criados antes da mudança.
+    const mutualInterests = await pool.query(
+      `SELECT DISTINCT i.user_id AS "candidateId", i.job_id AS "jobId"
+       FROM interests i
+       JOIN jobs j ON j.id = i.job_id
+       JOIN company_interests ci ON ci.job_id = i.job_id
+         AND ci.candidate_id = i.user_id
+         AND ci.company_id = j.company_id
+       WHERE i.action = 'like' AND ci.action = 'like'
+         AND (i.user_id = $1 OR j.company_id = $1)`,
+      [req.user.id],
+    );
+    for (const interest of mutualInterests.rows) {
+      await createMatchIfMutual(pool, interest.candidateId, interest.jobId);
+    }
+
     const jobs = await pool.query(
       `SELECT j.id, j.company_id AS "companyId",
         COALESCE(u.company_name, u.name) AS company,
         j.title, j.area, j.location, j.mode, j.level, j.salary,
         j.salary_min AS "salaryMin", j.salary_max AS "salaryMax",
+        j.salary_confidential AS "salaryConfidential",
         j.education, j.experience_years AS "experienceYears",
         j.active, j.description, j.requirements, j.created_at AS "createdAt"
        FROM jobs j JOIN users u ON u.id = j.company_id
@@ -250,7 +270,8 @@ app.get("/api/bootstrap", auth(), async (req, res) => {
     if (req.user.role === "company") {
       const candidates = await pool.query(
         `SELECT DISTINCT u.id, u.name, u.email, u.role, u.title, u.location,
-          u.phone, u.salary, u.work_mode AS "workMode",
+          u.phone, u.salary, u.salary_min AS "salaryMin",
+          u.salary_max AS "salaryMax", u.work_mode AS "workMode",
           u.preferred_areas AS "preferredAreas", u.bio, u.skills,
           u.experience, u.education, u.experience_items AS experiences,
           u.education_items AS "educationItems",
@@ -270,7 +291,8 @@ app.get("/api/bootstrap", auth(), async (req, res) => {
     } else if (req.user.role === "candidate") {
       const companies = await pool.query(
         `SELECT DISTINCT u.id, u.name, u.email, u.role, u.title, u.location,
-          u.phone, u.salary, u.work_mode AS "workMode",
+          u.phone, u.salary, u.salary_min AS "salaryMin",
+          u.salary_max AS "salaryMax", u.work_mode AS "workMode",
           u.preferred_areas AS "preferredAreas", u.bio, u.skills,
           u.experience, u.education, u.experience_items AS experiences,
           u.education_items AS "educationItems", u.company_name AS "companyName",
@@ -311,6 +333,8 @@ const profileFields = {
   location: "location",
   phone: "phone",
   salary: "salary",
+  salaryMin: "salary_min",
+  salaryMax: "salary_max",
   workMode: "work_mode",
   preferredAreas: "preferred_areas",
   bio: "bio",
@@ -329,6 +353,20 @@ app.patch("/api/me", auth(), async (req, res) => {
   const entries = Object.entries(req.body ?? {}).filter(
     ([key]) => profileFields[key],
   );
+  if ("salaryMin" in (req.body ?? {}) || "salaryMax" in (req.body ?? {})) {
+    const min = req.body.salaryMin === null ? null : Number(req.body.salaryMin);
+    const max = req.body.salaryMax === null ? null : Number(req.body.salaryMax);
+    if (
+      (min !== null && (!Number.isInteger(min) || min < 0)) ||
+      (max !== null && (!Number.isInteger(max) || max < 0)) ||
+      (min === null) !== (max === null) ||
+      (min !== null && max !== null && min > max)
+    ) {
+      return res.status(400).json({
+        error: "Informe uma faixa salarial válida, com mínimo e máximo não negativos.",
+      });
+    }
+  }
   if (!entries.length) return res.json({ user: req.user });
   const values = entries.map(([, value]) => value);
   const assignments = entries.map(
@@ -367,6 +405,7 @@ const jobFields = [
   ["salary", "salary"],
   ["salaryMin", "salary_min"],
   ["salaryMax", "salary_max"],
+  ["salaryConfidential", "salary_confidential"],
   ["education", "education"],
   ["experienceYears", "experience_years"],
   ["description", "description"],
@@ -384,13 +423,33 @@ function validateJob(body) {
   ].filter((key) => !String(body?.[key] ?? "").trim());
 }
 
+function validateJobSalary(body) {
+  const hasMin = body.salaryMin !== undefined && body.salaryMin !== null && body.salaryMin !== "";
+  const hasMax = body.salaryMax !== undefined && body.salaryMax !== null && body.salaryMax !== "";
+  const min = hasMin ? Number(body.salaryMin) : null;
+  const max = hasMax ? Number(body.salaryMax) : null;
+  if (hasMin !== hasMax) return "Informe o salário mínimo e o máximo.";
+  if (
+    (min !== null && (!Number.isInteger(min) || min < 0)) ||
+    (max !== null && (!Number.isInteger(max) || max < 0))
+  ) return "Os salários não podem ser negativos e devem ser números inteiros.";
+  if (min !== null && max !== null && min > max) {
+    return "O salário mínimo não pode ser maior que o máximo.";
+  }
+  return null;
+}
+
 app.post("/api/jobs", auth("company"), async (req, res) => {
   const missing = validateJob(req.body);
   if (missing.length)
     return res.status(400).json({ error: `Preencha: ${missing.join(", ")}.` });
+  const salaryError = validateJobSalary(req.body);
+  if (salaryError) return res.status(400).json({ error: salaryError });
   try {
     const columns = jobFields.map(([, column]) => column);
-    const values = jobFields.map(([key]) => req.body[key] ?? null);
+    const values = jobFields.map(([key]) =>
+      key === "salaryConfidential" ? Boolean(req.body[key]) : req.body[key] ?? null,
+    );
     const result = await pool.query(
       `INSERT INTO jobs (company_id, ${columns.join(", ")})
        VALUES ($1, ${values.map((_, i) => `$${i + 2}`).join(", ")}) RETURNING *`,
@@ -403,6 +462,7 @@ app.post("/api/jobs", auth("company"), async (req, res) => {
         company: req.user.companyName || req.user.name,
         salaryMin: result.rows[0].salary_min,
         salaryMax: result.rows[0].salary_max,
+        salaryConfidential: result.rows[0].salary_confidential,
         experienceYears: result.rows[0].experience_years,
         createdAt: result.rows[0].created_at,
       },
@@ -416,8 +476,12 @@ app.put("/api/jobs/:id", auth("company"), async (req, res) => {
   const missing = validateJob(req.body);
   if (missing.length)
     return res.status(400).json({ error: `Preencha: ${missing.join(", ")}.` });
+  const salaryError = validateJobSalary(req.body);
+  if (salaryError) return res.status(400).json({ error: salaryError });
   try {
-    const values = jobFields.map(([key]) => req.body[key] ?? null);
+    const values = jobFields.map(([key]) =>
+      key === "salaryConfidential" ? Boolean(req.body[key]) : req.body[key] ?? null,
+    );
     const setters = jobFields.map(([, column], i) => `${column} = $${i + 1}`);
     const result = await pool.query(
       `UPDATE jobs SET ${setters.join(", ")} WHERE id = $${values.length + 1} AND company_id = $${values.length + 2} RETURNING *`,
@@ -432,6 +496,7 @@ app.put("/api/jobs/:id", auth("company"), async (req, res) => {
         company: req.user.companyName || req.user.name,
         salaryMin: result.rows[0].salary_min,
         salaryMax: result.rows[0].salary_max,
+        salaryConfidential: result.rows[0].salary_confidential,
         experienceYears: result.rows[0].experience_years,
         createdAt: result.rows[0].created_at,
       },
@@ -457,8 +522,17 @@ app.delete("/api/jobs/:id", auth("company"), async (req, res) => {
 
 async function createMatchIfMutual(client, candidateId, jobId) {
   const result = await client.query(
-    `SELECT j.company_id AS "companyId", j.title
+    `SELECT j.company_id AS "companyId", j.title,
+        c.skills, c.salary, c.salary_min AS "salaryMin", c.salary_max AS "salaryMax",
+        c.work_mode AS "workMode", c.preferred_areas AS "preferredAreas",
+        c.experience, c.experience_items AS experiences,
+        c.education, c.education_items AS "educationItems", c.location AS "candidateLocation",
+        j.salary AS "jobSalary", j.salary_min AS "jobSalaryMin", j.salary_max AS "jobSalaryMax",
+        j.mode, j.level, j.area, j.location AS "jobLocation",
+        j.requirements, j.education AS "jobEducation",
+        j.experience_years AS "experienceYears"
      FROM jobs j
+     JOIN users c ON c.id = $1
      JOIN interests i ON i.job_id = j.id AND i.user_id = $1 AND i.action = 'like'
      JOIN company_interests ci ON ci.job_id = j.id
        AND ci.candidate_id = $1 AND ci.company_id = j.company_id AND ci.action = 'like'
@@ -466,7 +540,36 @@ async function createMatchIfMutual(client, candidateId, jobId) {
     [candidateId, jobId],
   );
   if (!result.rowCount) return null;
-  const { companyId, title } = result.rows[0];
+  const row = result.rows[0];
+  const compatibility = calculateCompatibility(
+    {
+      skills: row.skills,
+      salary: row.salary,
+      salaryMin: row.salaryMin,
+      salaryMax: row.salaryMax,
+      workMode: row.workMode,
+      preferredAreas: row.preferredAreas,
+      experience: row.experience,
+      experiences: row.experiences,
+      education: row.education,
+      educationItems: row.educationItems,
+      location: row.candidateLocation,
+    },
+    {
+      salary: row.jobSalary,
+      salaryMin: row.jobSalaryMin,
+      salaryMax: row.jobSalaryMax,
+      mode: row.mode,
+      level: row.level,
+      area: row.area,
+      location: row.jobLocation,
+      requirements: row.requirements,
+      education: row.jobEducation,
+      experienceYears: row.experienceYears,
+    },
+  );
+  if (compatibility.score < MINIMUM_MATCH_SCORE) return null;
+  const { companyId, title } = row;
   const match = await client.query(
     `INSERT INTO matches (candidate_id, company_id, job_id)
      VALUES ($1, $2, $3) ON CONFLICT (candidate_id, job_id) DO NOTHING
@@ -506,6 +609,7 @@ app.put("/api/jobs/:id/interest", auth("candidate"), async (req, res) => {
        ON CONFLICT (user_id, job_id) DO UPDATE SET action = EXCLUDED.action, created_at = NOW()`,
       [req.user.id, req.params.id, action],
     );
+    let createdMatch = null;
     if (action === "like") {
       await client.query(
         `INSERT INTO applications (candidate_id, job_id)
@@ -521,10 +625,10 @@ app.put("/api/jobs/:id/interest", auth("candidate"), async (req, res) => {
           `Uma pessoa demonstrou interesse em ${job.rows[0].title}.`,
         ],
       );
-      await createMatchIfMutual(client, req.user.id, req.params.id);
+      createdMatch = await createMatchIfMutual(client, req.user.id, req.params.id);
     }
     await client.query("COMMIT");
-    res.json({ ok: true });
+    res.json({ ok: true, match: createdMatch });
   } catch (error) {
     await client.query("ROLLBACK").catch(() => {});
     safeError(error, res);
@@ -556,6 +660,7 @@ app.put("/api/jobs/:id/company-interest", auth("company"), async (req, res) => {
        DO UPDATE SET action = EXCLUDED.action, created_at = NOW()`,
       [req.user.id, candidateId, req.params.id, action],
     );
+    let createdMatch = null;
     if (action === "like") {
       await client.query(
         `INSERT INTO notifications (user_id, title, message, type)
@@ -565,10 +670,10 @@ app.put("/api/jobs/:id/company-interest", auth("company"), async (req, res) => {
           `A empresa demonstrou interesse em você para ${job.rows[0].title}.`,
         ],
       );
-      await createMatchIfMutual(client, candidateId, req.params.id);
+      createdMatch = await createMatchIfMutual(client, candidateId, req.params.id);
     }
     await client.query("COMMIT");
-    res.json({ ok: true });
+    res.json({ ok: true, match: createdMatch });
   } catch (error) {
     await client.query("ROLLBACK").catch(() => {});
     safeError(error, res);
