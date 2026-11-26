@@ -4,8 +4,6 @@ O **JobKeep** é uma aplicação web desenvolvida com **React**, **TypeScript** 
 
 A plataforma permite realizar as operações essenciais de um processo seletivo: cadastro e perfil de candidatos e empresas, publicação e gerenciamento de vagas, recomendação de oportunidades por uma estimativa de compatibilidade, demonstração de interesse, criação de **match** quando o interesse é mútuo, chat entre as partes, acompanhamento de candidaturas e notificações. Os dados são persistidos em um banco **PostgreSQL**, acessado por uma API **Express** protegida por autenticação **JWT**.
 
-> **Escopo desta entrega:** esta etapa contempla a **versão web**. O aplicativo mobile em Flutter não faz parte do escopo atual; a aplicação web é responsiva para funcionar em diferentes larguras de navegador.
-
 ---
 
 ## Como Executar o Projeto Localmente
