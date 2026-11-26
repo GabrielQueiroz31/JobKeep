@@ -1,239 +1,198 @@
 # JobKeep
 
-**Plataforma de recrutamento e seleção web e mobile baseada em compatibilidade profissional.**
+Plataforma de recrutamento que conecta profissionais e empresas por meio de oportunidades alinhadas a habilidades, experiência e preferências de trabalho.
 
-## Sobre o projeto
+## Escopo desta entrega
 
-O JobKeep é uma plataforma web e mobile que conecta candidatos e empresas por meio de um sistema de compatibilidade profissional, tornando o processo de recrutamento mais simples, rápido e eficiente.
+Esta etapa contempla **a versão web**. O aplicativo mobile em Flutter não faz parte do escopo atual. A aplicação web é responsiva para funcionar em diferentes larguras de navegador.
+
+O sistema usa React e TypeScript no frontend, uma API Node.js/Express e PostgreSQL para persistir contas, perfis, vagas, interesses, candidaturas, matches, mensagens e notificações. A senha do PostgreSQL permanece no `.env` local, e as senhas de contas são armazenadas com hash bcrypt.
 
 ## Funcionalidades
 
-- Cadastro de candidatos e empresas.
-- Criação e gerenciamento de perfis profissionais.
-- Cadastro e divulgação de vagas.
-- Sistema de compatibilidade entre candidatos e vagas.
-- Demonstração de interesse e criação de Match.
-- Chat entre candidatos e empresas após o Match.
+- Contas distintas para candidatos, empresas e administradores.
+- Login, logout e recuperação de senha demonstrativa.
+- Perfil profissional com habilidades, experiências, formação, currículo PDF, pretensão salarial e preferências.
+- Perfil empresarial e gerenciamento completo de vagas.
+- Busca e filtros por localização, área, modalidade e faixa salarial.
+- Recomendações ordenadas por uma estimativa de compatibilidade. A tela mostra a contribuição de habilidades, experiência, formação, salário e preferências.
+- Interesse e recusa de vagas; o interesse cria uma candidatura.
+- Interesse mútuo entre candidato e empresa cria um match e libera o chat.
+- Acompanhamento de status das candidaturas e notificações.
+- Configurações de conta, exportação dos dados de perfil e exclusão da conta.
+- Painel administrativo para visualizar, ativar/desativar e remover contas, gerenciar vagas e restaurar os dados de demonstração.
 
-## Objetivo
+A recuperação de senha é uma simulação: não envia e-mail. A compatibilidade também é uma estimativa demonstrativa, não um modelo de seleção de produção.
 
-Facilitar a conexão entre profissionais e empresas, reduzindo dificuldades comuns nos processos seletivos e aproximando candidatos de oportunidades compatíveis com seus perfis.
+## Tecnologias
 
-# Requisitos do Sistema — JobKeep
+- Frontend: React, TypeScript, Vite, Tailwind CSS, React Router e Lucide React.
+- API: Node.js e Express.
+- Banco de dados: PostgreSQL, acessado pelo pacote `pg`.
+- Autenticação: bcrypt para hash de senhas e JWT para sessão.
 
-## 1. Requisitos Funcionais (RF)
+## Executar localmente
 
-| ID | Requisito |
-|---|---|
-| RF01 | O sistema deve permitir o cadastro de candidatos. |
-| RF02 | O sistema deve permitir o cadastro de empresas. |
-| RF03 | O sistema deve permitir que os usuários realizem login e logout. |
-| RF04 | O sistema deve permitir a recuperação de senha. |
-| RF05 | O candidato deve poder criar e editar seu perfil profissional. |
-| RF06 | O candidato deve poder adicionar experiências, habilidades, formação acadêmica e currículo. |
-| RF07 | As empresas devem poder criar e gerenciar perfis empresariais. |
-| RF08 | As empresas devem poder cadastrar, editar e excluir vagas de emprego. |
-| RF09 | O sistema deve exibir vagas compatíveis com o perfil do candidato. |
-| RF10 | O candidato deve poder demonstrar interesse ou rejeitar uma vaga por meio de interações de deslizar (like e dislike). |
-| RF11 | As empresas devem poder visualizar candidatos interessados em suas vagas. |
-| RF12 | O sistema deve identificar correspondências quando candidato e empresa demonstrarem interesse mútuo (match). |
-| RF13 | O sistema deve permitir a comunicação entre candidatos e empresas após um match. |
-| RF14 | O sistema deve permitir que candidatos acompanhem o andamento de suas candidaturas. |
-| RF15 | O sistema deve disponibilizar filtros de busca por localização, área profissional, modalidade de trabalho e faixa salarial. |
-| RF16 | O sistema deve enviar notificações sobre novos matches, mensagens e atualizações de candidaturas. |
-| RF17 | O sistema deve permitir que usuários visualizem e gerenciem suas preferências. |
-| RF18 | O sistema deve permitir que usuários encerrem ou excluam suas contas. |
-| RF19 | O sistema deve permitir que administradores gerenciem usuários, empresas e vagas. |
+### Pré-requisitos
 
-## 2. Requisitos Não Funcionais (RNF)
+- Node.js e npm.
+- PostgreSQL em execução.
+- Banco `jobkeep` criado no PostgreSQL local. Configuração padrão: host `127.0.0.1`, porta `5432` e usuário `postgres`.
 
-| ID | Requisito |
-|---|---|
-| RNF01 | O sistema deve possuir uma interface intuitiva e de fácil utilização. |
-| RNF02 | A plataforma deve ser responsiva e funcionar em diferentes tamanhos de tela. |
-| RNF03 | O sistema deve ser compatível com navegadores modernos. |
-| RNF04 | O aplicativo mobile deve ser compatível com Android e iOS. |
-| RNF05 | As senhas dos usuários devem ser armazenadas utilizando algoritmos seguros de hash. |
-| RNF06 | A comunicação entre cliente e servidor deve utilizar HTTPS. |
-| RNF07 | O sistema deve proteger os dados pessoais dos usuários, respeitando a LGPD. |
-| RNF08 | As principais funcionalidades devem apresentar tempo de resposta preferencialmente inferior a 2 segundos em condições normais de uso. |
-| RNF09 | O sistema deve possuir disponibilidade mínima de 99% ao mês. |
-| RNF10 | O sistema deve ser desenvolvido de forma modular, facilitando futuras manutenções e atualizações. |
-| RNF11 | O sistema deve permitir o crescimento da quantidade de usuários sem comprometer significativamente seu desempenho. |
-| RNF12 | O sistema deve validar os dados inseridos pelos usuários para evitar informações inválidas ou inconsistentes. |
-| RNF13 | O sistema deve possuir mecanismos de backup para recuperação de dados. |
-| RNF14 | A interface deve seguir boas práticas de acessibilidade. |
-| RNF15 | O sistema deve apresentar mensagens claras de erro e confirmação das operações realizadas. |
+### Instalar e configurar
 
----
+1. Na raiz do projeto, crie `.env` a partir do exemplo:
 
-## Der
+   ```powershell
+   Copy-Item .env.example .env
+   ```
+
+2. Abra `.env` e informe em `PGPASSWORD` a senha do usuário PostgreSQL. Substitua também `JWT_SECRET` por uma chave aleatória. Por exemplo, no terminal:
+
+   ```powershell
+   node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"
+   ```
+
+   O `.env` é local e ignorado pelo Git. Não cole a senha no código nem a envie em mensagens.
+
+3. Instale as dependências:
+
+   ```powershell
+   npm install
+   ```
+
+4. Crie ou atualize as tabelas do banco:
+
+   ```powershell
+   npm run db:migrate
+   ```
+
+5. Para inserir contas e vagas fictícias de demonstração:
+
+   ```powershell
+   npm run db:seed
+   ```
+
+   As contas demonstrativas usam a senha `JobKeep123!`:
+
+   - Candidato: `mariana@demo.jobkeep.local`
+   - Empresa: `ana@demo.jobkeep.local`
+   - Administrador: `admin@demo.jobkeep.local`
+
+### Iniciar a aplicação
+
+Abra dois terminais na pasta do projeto e mantenha ambos abertos.
+
+No primeiro terminal, inicie a API:
+
+```powershell
+npm run dev:api
+```
+
+No segundo, inicie o frontend:
+
+```powershell
+npm run dev
+```
+
+Acesse [http://localhost:5173](http://localhost:5173). A API fica em `http://localhost:3001`; confira a conexão com `http://localhost:3001/api/health`.
+
+Para validar a compilação de produção do frontend:
+
+```powershell
+npm run build
+```
+
+## Requisitos funcionais
+
+Os 18 requisitos abaixo mantêm o escopo funcional definido para o produto. O status indica o que esta versão web oferece.
+
+| ID | Requisito | Situação nesta versão |
+| --- | --- | --- |
+| RF01 | Permitir cadastro de candidatos com dados pessoais. | Implementado |
+| RF02 | Permitir cadastro de empresas e informações institucionais. | Implementado |
+| RF03 | Permitir login e logout, diferenciando os tipos de conta. | Implementado |
+| RF04 | Permitir recuperação de senha. | Simulado; não há envio de e-mail nem verificação externa. |
+| RF05 | Permitir visualizar e editar o perfil do candidato. | Implementado |
+| RF06 | Cadastrar experiências, habilidades, formação, currículo, pretensão salarial e preferências. | Implementado; currículo PDF limitado a 1,5 MB. |
+| RF07 | Permitir visualizar e editar o perfil empresarial. | Implementado |
+| RF08 | Criar, visualizar, editar e excluir vagas com requisitos, localização, modalidade e salário. | Implementado |
+| RF09 | Recomendar vagas compatíveis considerando perfil e requisitos. | Implementado com pontuação simulada e critérios visíveis. |
+| RF10 | Permitir demonstrar interesse ou recusar uma oportunidade. | Implementado com controles de interface. |
+| RF11 | Permitir que empresas visualizem candidatos interessados. | Implementado para vagas da própria empresa. |
+| RF12 | Criar match somente quando candidato e empresa demonstrarem interesse mútuo. | Implementado por vaga. |
+| RF13 | Permitir mensagens e histórico de conversa após o match. | Implementado; chat bloqueado antes do match. |
+| RF14 | Permitir acompanhar candidaturas por status. | Implementado; a empresa atualiza a etapa e o candidato acompanha. |
+| RF15 | Filtrar vagas por localização, área, modalidade e faixa salarial. | Implementado |
+| RF16 | Apresentar notificações de matches, mensagens, candidaturas e eventos relacionados. | Implementado e persistido no PostgreSQL. |
+| RF17 | Gerenciar preferências e solicitar exclusão da conta. | Implementado |
+| RF18 | Disponibilizar painel administrativo para usuários, empresas e vagas. | Implementado; acesso demonstrativo separado. |
+
+## Requisitos não funcionais
+
+| ID | Requisito | Situação / observação |
+| --- | --- | --- |
+| RNF01 | Interface intuitiva e fácil de usar. | Diretriz de UX; deve continuar sendo avaliada com usuários. |
+| RNF02 | Adaptação a diferentes larguras de tela. | Interface web responsiva; não equivale a aplicativo mobile. |
+| RNF03 | Compatibilidade com navegadores modernos. | A compilação foi verificada; faltam testes sistemáticos em cada navegador. |
+| RNF04 | Aplicativo mobile compatível com Android e iOS. | Fora do escopo atual, conforme decisão do projeto. |
+| RNF05 | Não armazenar senhas em texto puro. | Implementado com bcrypt. A autenticação ainda requer revisão antes de produção. |
+| RNF06 | Comunicação segura entre cliente e servidor. | A API local usa HTTP em desenvolvimento; produção deverá usar HTTPS. |
+| RNF07 | Proteção de dados e respeito aos princípios da LGPD. | Há exclusão de conta e controle de acesso; requer avaliação de privacidade antes de produção. |
+| RNF08 | Resposta inferior a dois segundos nas operações comuns. | Meta; precisa de medição sob carga definida. |
+| RNF09 | Arquitetura modular para manutenção. | Frontend, API, serviços e esquema do banco separados. |
+| RNF10 | Estrutura preparada para crescer e integrar serviços futuros. | Base modular; escala real ainda não foi medida. |
+| RNF11 | Validar entradas e operações. | Validações no frontend e na API; ampliar com novos fluxos. |
+| RNF12 | Prever backup e recuperação dos dados. | Há exportação dos dados do perfil; backup automatizado do PostgreSQL não está configurado. |
+
+## Modelos de dados
+
+O modelo conceitual planejado mantém as entidades previstas para evoluções como habilidades normalizadas, candidaturas, matches, conversas e notificações. Nem todas as entidades planejadas fazem parte do banco implementado nesta etapa.
+
+### DER conceitual planejado
 
 ```mermaid
 erDiagram
-    usuarios {
-        integer id PK
-        varchar nome
-        varchar email UK
-        varchar senha_hash
-        varchar tipo
-        boolean ativo
-        timestamp data_cadastro
-    }
-
-    candidatos {
-        integer usuario_id PK, FK
-        varchar telefone
-        varchar localizacao
-        decimal pretensao_salarial
-        varchar modalidade_preferida
-        text resumo_profissional
-        varchar curriculo_url
-    }
-
-    empresas {
-        integer usuario_id PK, FK
-        varchar nome_fantasia
-        varchar razao_social
-        varchar cnpj UK
-        text descricao
-        varchar website
-        varchar localizacao
-    }
-
-    vagas {
-        integer id PK
-        integer empresa_id FK
-        varchar titulo
-        text descricao
-        decimal salario_minimo
-        decimal salario_maximo
-        varchar modalidade
-        varchar localizacao
-        varchar status
-        timestamp data_publicacao
-    }
-
-    habilidades {
-        integer id PK
-        varchar nome UK
-    }
-
-    candidato_habilidades {
-        integer candidato_id PK, FK
-        integer habilidade_id PK, FK
-        varchar nivel
-    }
-
-    vaga_habilidades {
-        integer vaga_id PK, FK
-        integer habilidade_id PK, FK
-        boolean obrigatoria
-    }
-
-    experiencias {
-        integer id PK
-        integer candidato_id FK
-        varchar cargo
-        varchar empresa_anterior
-        date data_inicio
-        date data_fim
-        text descricao
-    }
-
-    formacoes {
-        integer id PK
-        integer candidato_id FK
-        varchar instituicao
-        varchar curso
-        varchar nivel
-        varchar status
-        date data_inicio
-        date data_conclusao
-    }
-
-    interesses {
-        integer id PK
-        integer candidato_id FK
-        integer vaga_id FK
-        varchar tipo_interessado
-        varchar acao
-        timestamp data_interacao
-    }
-
-    matches {
-        integer id PK
-        integer candidato_id FK
-        integer vaga_id FK
-        varchar status
-        timestamp data_cadastro
-    }
-
-    candidaturas {
-        integer id PK
-        integer match_id FK, UK
-        varchar status
-        text observacao
-        timestamp data_cadastro
-        timestamp data_atualizacao
-    }
-
-    conversas {
-        integer id PK
-        integer match_id FK, UK
-        timestamp data_cadastro
-    }
-
-    mensagens {
-        integer id PK
-        integer conversa_id FK
-        integer remetente_id FK
-        text conteudo
-        timestamp data_envio
-        timestamp data_leitura
-    }
-
-    notificacoes {
-        integer id PK
-        integer usuario_id FK
-        varchar titulo
-        text mensagem
-        varchar tipo
-        boolean lida
-        timestamp data_cadastro
-    }
-
     usuarios ||--o| candidatos : possui
     usuarios ||--o| empresas : possui
-
     empresas ||--o{ vagas : publica
-
     candidatos ||--o{ candidato_habilidades : possui
     habilidades ||--o{ candidato_habilidades : identifica
-
     vagas ||--o{ vaga_habilidades : exige
     habilidades ||--o{ vaga_habilidades : identifica
-
     candidatos ||--o{ experiencias : possui
     candidatos ||--o{ formacoes : possui
-
     candidatos ||--o{ interesses : demonstra
     vagas ||--o{ interesses : recebe
-
     candidatos ||--o{ matches : participa
     vagas ||--o{ matches : gera
-
     matches ||--o| candidaturas : origina
     matches ||--o| conversas : libera
-
     conversas ||--o{ mensagens : contem
     usuarios ||--o{ mensagens : envia
-
     usuarios ||--o{ notificacoes : recebe
 ```
 
-## Prototipagem
+### Esquema implementado no PostgreSQL
 
-O protótipo do JobKeep foi desenvolvido utilizando o Google Stitch, contemplando as versões web e mobile da plataforma.
+Este segundo diagrama representa as tabelas criadas por `server/schema.sql` nesta versão.
 
-[JobKeep - Google Stitch](https://stitch.withgoogle.com/projects/6388832986023546831)
+```mermaid
+erDiagram
+    users ||--o{ jobs : publica
+    users ||--o{ interests : registra
+    jobs ||--o{ interests : recebe
+    users ||--o{ company_interests : registra
+    jobs ||--o{ company_interests : recebe
+    users ||--o{ saved_jobs : salva
+    jobs ||--o{ saved_jobs : marcado
+    users ||--o{ applications : possui
+    jobs ||--o{ applications : recebe
+    users ||--o{ matches : participa
+    jobs ||--o{ matches : gera
+    matches ||--o{ messages : contem
+    users ||--o{ messages : envia
+    users ||--o{ notifications : recebe
+```
+
+O protótipo visual inicial foi desenvolvido no Google Stitch: [JobKeep - Google Stitch](https://stitch.withgoogle.com/projects/6388832986023546831).

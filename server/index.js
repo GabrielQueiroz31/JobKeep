@@ -1,0 +1,809 @@
+import "dotenv/config";
+import express from "express";
+import cors from "cors";
+import bcrypt from "bcryptjs";
+import jwt from "jsonwebtoken";
+import { pool } from "./db.js";
+import { seedDemo } from "./seed.js";
+
+const app = express();
+const port = Number(process.env.API_PORT || 3001);
+const jwtSecret = process.env.JWT_SECRET;
+
+if (!jwtSecret) {
+  console.error("Configure JWT_SECRET no arquivo .env antes de iniciar a API.");
+  process.exit(1);
+}
+
+app.use(cors({ origin: process.env.WEB_ORIGIN || "http://localhost:5173" }));
+app.use(express.json({ limit: "3mb" }));
+
+const userColumns = `
+  id, name, email, role, title, location, phone, salary,
+  work_mode AS "workMode", preferred_areas AS "preferredAreas", bio, skills,
+  experience, education, experience_items AS experiences,
+  education_items AS "educationItems",
+  CASE WHEN resume_name IS NULL THEN NULL ELSE jsonb_build_object(
+    'name', resume_name, 'mimeType', resume_mime_type, 'size', resume_size,
+    'dataUrl', resume_data_url
+  ) END AS resume,
+  company_name AS "companyName", website, industry,
+  company_size AS "size", active, created_at AS "createdAt"
+`;
+
+function createToken(user) {
+  return jwt.sign({ sub: user.id, role: user.role }, jwtSecret, {
+    expiresIn: "7d",
+  });
+}
+
+function auth(requiredRole) {
+  return async (req, res, next) => {
+    try {
+      const token = req.headers.authorization?.replace(/^Bearer\s+/i, "");
+      if (!token)
+        return res.status(401).json({ error: "Faça login para continuar." });
+      const payload = jwt.verify(token, jwtSecret);
+      const result = await pool.query(
+        `SELECT ${userColumns} FROM users WHERE id = $1`,
+        [payload.sub],
+      );
+      if (!result.rowCount)
+        return res.status(401).json({ error: "Sessão inválida." });
+      req.user = result.rows[0];
+      if (!req.user.active) {
+        return res.status(403).json({ error: "Esta conta está desativada." });
+      }
+      if (requiredRole && req.user.role !== requiredRole) {
+        return res
+          .status(403)
+          .json({ error: "Você não tem permissão para esta ação." });
+      }
+      next();
+    } catch {
+      return res.status(401).json({ error: "Sessão inválida ou expirada." });
+    }
+  };
+}
+
+function safeError(error, res) {
+  if (
+    error.code === "28P01" ||
+    error.message?.includes("client password must be a string") ||
+    error.message?.includes("no password supplied")
+  ) {
+    return res.status(503).json({
+      error:
+        "A API não conseguiu acessar o PostgreSQL. Confira PGPASSWORD no .env e reinicie o servidor da API.",
+    });
+  }
+  if (error.code === "23505") {
+    return res.status(409).json({ error: "Este e-mail já possui uma conta." });
+  }
+  if (error.code === "23503") {
+    return res
+      .status(404)
+      .json({ error: "O registro solicitado não foi encontrado." });
+  }
+  console.error(error);
+  return res
+    .status(500)
+    .json({ error: "Ocorreu um erro interno. Tente novamente." });
+}
+
+app.get("/api/health", async (_req, res) => {
+  try {
+    await pool.query("SELECT 1");
+    res.json({ status: "ok", database: "connected" });
+  } catch {
+    res.status(503).json({
+      status: "error",
+      database: "disconnected",
+      error:
+        "Não foi possível conectar. Confira as configurações PostgreSQL no .env.",
+    });
+  }
+});
+
+app.post("/api/auth/register", async (req, res) => {
+  const { name, email, password, role, companyName } = req.body ?? {};
+  if (
+    !name?.trim() ||
+    !email?.trim() ||
+    !password ||
+    !["candidate", "company"].includes(role)
+  ) {
+    return res
+      .status(400)
+      .json({ error: "Preencha nome, e-mail, senha e tipo de conta." });
+  }
+  if (password.length < 6)
+    return res
+      .status(400)
+      .json({ error: "A senha deve ter pelo menos 6 caracteres." });
+  try {
+    const hash = await bcrypt.hash(password, 12);
+    const result = await pool.query(
+      `INSERT INTO users (name, email, password_hash, role, company_name)
+       VALUES ($1, LOWER($2), $3, $4, $5) RETURNING ${userColumns}`,
+      [
+        name.trim(),
+        email.trim(),
+        hash,
+        role,
+        role === "company" ? (companyName || name).trim() : null,
+      ],
+    );
+    const user = result.rows[0];
+    res.status(201).json({ token: createToken(user), user });
+  } catch (error) {
+    safeError(error, res);
+  }
+});
+
+app.post("/api/auth/login", async (req, res) => {
+  const { email, password } = req.body ?? {};
+  if (!email || !password)
+    return res.status(400).json({ error: "Informe e-mail e senha." });
+  try {
+    const result = await pool.query(
+      `SELECT ${userColumns}, password_hash FROM users WHERE email = LOWER($1)`,
+      [email.trim()],
+    );
+    const row = result.rows[0];
+    if (!row || !(await bcrypt.compare(password, row.password_hash))) {
+      return res.status(401).json({ error: "E-mail ou senha incorretos." });
+    }
+    if (!row.active) {
+      return res.status(403).json({ error: "Esta conta está desativada." });
+    }
+    delete row.password_hash;
+    res.json({ token: createToken(row), user: row });
+  } catch (error) {
+    safeError(error, res);
+  }
+});
+
+app.post("/api/auth/recover", async (req, res) => {
+  const { email, newPassword } = req.body ?? {};
+  if (!email || typeof newPassword !== "string" || newPassword.length < 6) {
+    return res.status(400).json({
+      error: "Informe um e-mail e uma senha com pelo menos 6 caracteres.",
+    });
+  }
+  try {
+    const hash = await bcrypt.hash(newPassword, 12);
+    await pool.query(
+      "UPDATE users SET password_hash = $1 WHERE email = LOWER($2)",
+      [hash, email.trim()],
+    );
+    res.json({
+      message: "Se a conta existir, a senha de demonstração foi redefinida.",
+    });
+  } catch (error) {
+    safeError(error, res);
+  }
+});
+
+app.get("/api/bootstrap", auth(), async (req, res) => {
+  try {
+    const jobs = await pool.query(
+      `SELECT j.id, j.company_id AS "companyId",
+        COALESCE(u.company_name, u.name) AS company,
+        j.title, j.area, j.location, j.mode, j.level, j.salary,
+        j.salary_min AS "salaryMin", j.salary_max AS "salaryMax",
+        j.education, j.experience_years AS "experienceYears",
+        j.active, j.description, j.requirements, j.created_at AS "createdAt"
+       FROM jobs j JOIN users u ON u.id = j.company_id
+       WHERE ($1 = 'admin' OR j.active = TRUE OR j.company_id = $2)
+       ORDER BY j.created_at DESC`,
+      [req.user.role, req.user.id],
+    );
+    const interests = await pool.query(
+      `SELECT i.user_id AS "userId", i.job_id AS "jobId", i.action
+       FROM interests i
+       JOIN jobs j ON j.id = i.job_id
+       WHERE i.user_id = $1 OR j.company_id = $1`,
+      [req.user.id],
+    );
+    const saved = await pool.query(
+      "SELECT job_id FROM saved_jobs WHERE user_id = $1",
+      [req.user.id],
+    );
+    const companyInterests = await pool.query(
+      `SELECT ci.company_id AS "companyId", ci.candidate_id AS "candidateId",
+        ci.job_id AS "jobId", ci.action, ci.created_at AS "createdAt"
+       FROM company_interests ci
+       WHERE ci.company_id = $1 OR ci.candidate_id = $1`,
+      [req.user.id],
+    );
+    const applications = await pool.query(
+      `SELECT a.id, a.candidate_id AS "candidateId", a.job_id AS "jobId",
+        a.status, a.created_at AS "createdAt", a.updated_at AS "updatedAt"
+       FROM applications a JOIN jobs j ON j.id = a.job_id
+       WHERE a.candidate_id = $1 OR j.company_id = $1
+       ORDER BY a.updated_at DESC`,
+      [req.user.id],
+    );
+    const matches = await pool.query(
+      `SELECT id, candidate_id AS "candidateId", company_id AS "companyId",
+        job_id AS "jobId", created_at AS "createdAt"
+       FROM matches WHERE candidate_id = $1 OR company_id = $1
+       ORDER BY created_at DESC`,
+      [req.user.id],
+    );
+    const messages = await pool.query(
+      `SELECT m.id, m.match_id AS "matchId", m.sender_id AS "senderId",
+        m.content, m.created_at AS "createdAt"
+       FROM messages m JOIN matches mt ON mt.id = m.match_id
+       WHERE mt.candidate_id = $1 OR mt.company_id = $1
+       ORDER BY m.created_at`,
+      [req.user.id],
+    );
+    const notifications = await pool.query(
+      `SELECT id, user_id AS "userId", title, message, type, read,
+        created_at AS "createdAt" FROM notifications
+       WHERE user_id = $1 ORDER BY created_at DESC LIMIT 100`,
+      [req.user.id],
+    );
+    let visibleUsers = [req.user];
+    if (req.user.role === "company") {
+      const candidates = await pool.query(
+        `SELECT DISTINCT u.id, u.name, u.email, u.role, u.title, u.location,
+          u.phone, u.salary, u.work_mode AS "workMode",
+          u.preferred_areas AS "preferredAreas", u.bio, u.skills,
+          u.experience, u.education, u.experience_items AS experiences,
+          u.education_items AS "educationItems",
+          CASE WHEN u.resume_name IS NULL THEN NULL ELSE jsonb_build_object(
+            'name', u.resume_name, 'mimeType', u.resume_mime_type,
+            'size', u.resume_size, 'dataUrl', u.resume_data_url
+          ) END AS resume,
+          u.company_name AS "companyName", u.website, u.industry,
+          u.company_size AS "size", u.active, u.created_at AS "createdAt"
+         FROM users u
+         JOIN interests i ON i.user_id = u.id AND i.action = 'like'
+         JOIN jobs j ON j.id = i.job_id AND j.company_id = $1
+         WHERE u.role = 'candidate'`,
+        [req.user.id],
+      );
+      visibleUsers = [req.user, ...candidates.rows];
+    } else if (req.user.role === "candidate") {
+      const companies = await pool.query(
+        `SELECT DISTINCT u.id, u.name, u.email, u.role, u.title, u.location,
+          u.phone, u.salary, u.work_mode AS "workMode",
+          u.preferred_areas AS "preferredAreas", u.bio, u.skills,
+          u.experience, u.education, u.experience_items AS experiences,
+          u.education_items AS "educationItems", u.company_name AS "companyName",
+          u.website, u.industry, u.company_size AS "size", u.active,
+          u.created_at AS "createdAt"
+         FROM users u JOIN jobs j ON j.company_id = u.id
+         JOIN interests i ON i.job_id = j.id AND i.user_id = $1
+         WHERE u.role = 'company'`,
+        [req.user.id],
+      );
+      visibleUsers = [req.user, ...companies.rows];
+    } else if (req.user.role === "admin") {
+      const users = await pool.query(
+        `SELECT ${userColumns} FROM users ORDER BY created_at DESC`,
+      );
+      visibleUsers = users.rows;
+    }
+    res.json({
+      user: req.user,
+      jobs: jobs.rows,
+      interests: interests.rows,
+      savedJobs: saved.rows.map((row) => row.job_id),
+      companyInterests: companyInterests.rows,
+      applications: applications.rows,
+      matches: matches.rows,
+      messages: messages.rows,
+      notifications: notifications.rows,
+      users: visibleUsers,
+    });
+  } catch (error) {
+    safeError(error, res);
+  }
+});
+
+const profileFields = {
+  name: "name",
+  title: "title",
+  location: "location",
+  phone: "phone",
+  salary: "salary",
+  workMode: "work_mode",
+  preferredAreas: "preferred_areas",
+  bio: "bio",
+  skills: "skills",
+  experience: "experience",
+  education: "education",
+  experiences: "experience_items",
+  educationItems: "education_items",
+  companyName: "company_name",
+  website: "website",
+  industry: "industry",
+  size: "company_size",
+};
+
+app.patch("/api/me", auth(), async (req, res) => {
+  const entries = Object.entries(req.body ?? {}).filter(
+    ([key]) => profileFields[key],
+  );
+  if (!entries.length) return res.json({ user: req.user });
+  const values = entries.map(([, value]) => value);
+  const assignments = entries.map(
+    ([key], index) => `${profileFields[key]} = $${index + 1}`,
+  );
+  const resume = req.body?.resume;
+  if (resume !== undefined) {
+    for (const [column, value] of [
+      ["resume_name", resume?.name ?? null],
+      ["resume_mime_type", resume?.mimeType ?? null],
+      ["resume_size", resume?.size ?? null],
+      ["resume_data_url", resume?.dataUrl ?? null],
+    ]) {
+      values.push(value);
+      assignments.push(`${column} = $${values.length}`);
+    }
+  }
+  try {
+    const result = await pool.query(
+      `UPDATE users SET ${assignments.join(", ")} WHERE id = $${values.length + 1}
+       RETURNING ${userColumns}`,
+      [...values, req.user.id],
+    );
+    res.json({ user: result.rows[0] });
+  } catch (error) {
+    safeError(error, res);
+  }
+});
+
+const jobFields = [
+  ["title", "title"],
+  ["area", "area"],
+  ["location", "location"],
+  ["mode", "mode"],
+  ["level", "level"],
+  ["salary", "salary"],
+  ["salaryMin", "salary_min"],
+  ["salaryMax", "salary_max"],
+  ["education", "education"],
+  ["experienceYears", "experience_years"],
+  ["description", "description"],
+  ["requirements", "requirements"],
+];
+function validateJob(body) {
+  return [
+    "title",
+    "area",
+    "location",
+    "mode",
+    "level",
+    "description",
+    "requirements",
+  ].filter((key) => !String(body?.[key] ?? "").trim());
+}
+
+app.post("/api/jobs", auth("company"), async (req, res) => {
+  const missing = validateJob(req.body);
+  if (missing.length)
+    return res.status(400).json({ error: `Preencha: ${missing.join(", ")}.` });
+  try {
+    const columns = jobFields.map(([, column]) => column);
+    const values = jobFields.map(([key]) => req.body[key] ?? null);
+    const result = await pool.query(
+      `INSERT INTO jobs (company_id, ${columns.join(", ")})
+       VALUES ($1, ${values.map((_, i) => `$${i + 2}`).join(", ")}) RETURNING *`,
+      [req.user.id, ...values],
+    );
+    res.status(201).json({
+      job: {
+        ...result.rows[0],
+        companyId: req.user.id,
+        company: req.user.companyName || req.user.name,
+        salaryMin: result.rows[0].salary_min,
+        salaryMax: result.rows[0].salary_max,
+        experienceYears: result.rows[0].experience_years,
+        createdAt: result.rows[0].created_at,
+      },
+    });
+  } catch (error) {
+    safeError(error, res);
+  }
+});
+
+app.put("/api/jobs/:id", auth("company"), async (req, res) => {
+  const missing = validateJob(req.body);
+  if (missing.length)
+    return res.status(400).json({ error: `Preencha: ${missing.join(", ")}.` });
+  try {
+    const values = jobFields.map(([key]) => req.body[key] ?? null);
+    const setters = jobFields.map(([, column], i) => `${column} = $${i + 1}`);
+    const result = await pool.query(
+      `UPDATE jobs SET ${setters.join(", ")} WHERE id = $${values.length + 1} AND company_id = $${values.length + 2} RETURNING *`,
+      [...values, req.params.id, req.user.id],
+    );
+    if (!result.rowCount)
+      return res.status(404).json({ error: "Vaga não encontrada." });
+    res.json({
+      job: {
+        ...result.rows[0],
+        companyId: req.user.id,
+        company: req.user.companyName || req.user.name,
+        salaryMin: result.rows[0].salary_min,
+        salaryMax: result.rows[0].salary_max,
+        experienceYears: result.rows[0].experience_years,
+        createdAt: result.rows[0].created_at,
+      },
+    });
+  } catch (error) {
+    safeError(error, res);
+  }
+});
+
+app.delete("/api/jobs/:id", auth("company"), async (req, res) => {
+  try {
+    const result = await pool.query(
+      "DELETE FROM jobs WHERE id = $1 AND company_id = $2",
+      [req.params.id, req.user.id],
+    );
+    if (!result.rowCount)
+      return res.status(404).json({ error: "Vaga não encontrada." });
+    res.status(204).end();
+  } catch (error) {
+    safeError(error, res);
+  }
+});
+
+async function createMatchIfMutual(client, candidateId, jobId) {
+  const result = await client.query(
+    `SELECT j.company_id AS "companyId", j.title
+     FROM jobs j
+     JOIN interests i ON i.job_id = j.id AND i.user_id = $1 AND i.action = 'like'
+     JOIN company_interests ci ON ci.job_id = j.id
+       AND ci.candidate_id = $1 AND ci.company_id = j.company_id AND ci.action = 'like'
+     WHERE j.id = $2`,
+    [candidateId, jobId],
+  );
+  if (!result.rowCount) return null;
+  const { companyId, title } = result.rows[0];
+  const match = await client.query(
+    `INSERT INTO matches (candidate_id, company_id, job_id)
+     VALUES ($1, $2, $3) ON CONFLICT (candidate_id, job_id) DO NOTHING
+     RETURNING id, candidate_id AS "candidateId", company_id AS "companyId",
+       job_id AS "jobId", created_at AS "createdAt"`,
+    [candidateId, companyId, jobId],
+  );
+  if (match.rowCount) {
+    const copy = `Você deu match para a vaga ${title}. Já podem conversar!`;
+    await client.query(
+      `INSERT INTO notifications (user_id, title, message, type)
+       VALUES ($1, 'Novo match!', $2, 'match'), ($3, 'Novo match!', $2, 'match')`,
+      [candidateId, copy, companyId],
+    );
+  }
+  return match.rows[0] ?? null;
+}
+
+app.put("/api/jobs/:id/interest", auth("candidate"), async (req, res) => {
+  const { action } = req.body ?? {};
+  if (!["like", "skip"].includes(action))
+    return res.status(400).json({ error: "Ação inválida." });
+  const client = await pool.connect();
+  try {
+    await client.query("BEGIN");
+    const job = await client.query(
+      `SELECT j.title, j.company_id AS "companyId" FROM jobs j
+       WHERE j.id = $1 AND j.active = TRUE`,
+      [req.params.id],
+    );
+    if (!job.rowCount) {
+      await client.query("ROLLBACK");
+      return res.status(404).json({ error: "Vaga não encontrada." });
+    }
+    await client.query(
+      `INSERT INTO interests (user_id, job_id, action) VALUES ($1, $2, $3)
+       ON CONFLICT (user_id, job_id) DO UPDATE SET action = EXCLUDED.action, created_at = NOW()`,
+      [req.user.id, req.params.id, action],
+    );
+    if (action === "like") {
+      await client.query(
+        `INSERT INTO applications (candidate_id, job_id)
+         VALUES ($1, $2) ON CONFLICT (candidate_id, job_id)
+         DO UPDATE SET status = 'Enviada', updated_at = NOW()`,
+        [req.user.id, req.params.id],
+      );
+      await client.query(
+        `INSERT INTO notifications (user_id, title, message, type)
+         VALUES ($1, 'Novo interesse', $2, 'application')`,
+        [
+          job.rows[0].companyId,
+          `Uma pessoa demonstrou interesse em ${job.rows[0].title}.`,
+        ],
+      );
+      await createMatchIfMutual(client, req.user.id, req.params.id);
+    }
+    await client.query("COMMIT");
+    res.json({ ok: true });
+  } catch (error) {
+    await client.query("ROLLBACK").catch(() => {});
+    safeError(error, res);
+  } finally {
+    client.release();
+  }
+});
+
+app.put("/api/jobs/:id/company-interest", auth("company"), async (req, res) => {
+  const { candidateId, action } = req.body ?? {};
+  if (!candidateId || !["like", "skip"].includes(action)) {
+    return res.status(400).json({ error: "Candidato ou ação inválida." });
+  }
+  const client = await pool.connect();
+  try {
+    await client.query("BEGIN");
+    const job = await client.query(
+      `SELECT title FROM jobs WHERE id = $1 AND company_id = $2`,
+      [req.params.id, req.user.id],
+    );
+    if (!job.rowCount) {
+      await client.query("ROLLBACK");
+      return res.status(404).json({ error: "Vaga não encontrada." });
+    }
+    await client.query(
+      `INSERT INTO company_interests (company_id, candidate_id, job_id, action)
+       VALUES ($1, $2, $3, $4)
+       ON CONFLICT (company_id, candidate_id, job_id)
+       DO UPDATE SET action = EXCLUDED.action, created_at = NOW()`,
+      [req.user.id, candidateId, req.params.id, action],
+    );
+    if (action === "like") {
+      await client.query(
+        `INSERT INTO notifications (user_id, title, message, type)
+         VALUES ($1, 'A empresa se interessou pelo seu perfil', $2, 'job')`,
+        [
+          candidateId,
+          `A empresa demonstrou interesse em você para ${job.rows[0].title}.`,
+        ],
+      );
+      await createMatchIfMutual(client, candidateId, req.params.id);
+    }
+    await client.query("COMMIT");
+    res.json({ ok: true });
+  } catch (error) {
+    await client.query("ROLLBACK").catch(() => {});
+    safeError(error, res);
+  } finally {
+    client.release();
+  }
+});
+
+app.put("/api/jobs/:id/saved", auth("candidate"), async (req, res) => {
+  try {
+    await pool.query(
+      "INSERT INTO saved_jobs (user_id, job_id) VALUES ($1, $2) ON CONFLICT DO NOTHING",
+      [req.user.id, req.params.id],
+    );
+    res.status(204).end();
+  } catch (error) {
+    safeError(error, res);
+  }
+});
+
+app.get("/api/jobs/:id/interested", auth("company"), async (req, res) => {
+  try {
+    const job = await pool.query(
+      "SELECT id FROM jobs WHERE id = $1 AND company_id = $2",
+      [req.params.id, req.user.id],
+    );
+    if (!job.rowCount)
+      return res.status(404).json({ error: "Vaga não encontrada." });
+    const candidates = await pool.query(
+      `SELECT candidate.*, i.action AS "candidateAction",
+        i.created_at AS "interestCreatedAt", ci.action AS "companyAction"
+       FROM interests i
+       JOIN (SELECT ${userColumns} FROM users) candidate ON candidate.id = i.user_id
+       LEFT JOIN company_interests ci ON ci.candidate_id = i.user_id
+         AND ci.company_id = $2 AND ci.job_id = i.job_id
+       WHERE i.job_id = $1 AND i.action = 'like'
+       ORDER BY i.created_at DESC`,
+      [req.params.id, req.user.id],
+    );
+    res.json({ candidates: candidates.rows });
+  } catch (error) {
+    safeError(error, res);
+  }
+});
+
+app.patch("/api/applications/:id", auth("company"), async (req, res) => {
+  const allowed = [
+    "Enviada",
+    "Em análise",
+    "Em andamento",
+    "Aprovada",
+    "Rejeitada",
+  ];
+  const { status } = req.body ?? {};
+  if (!allowed.includes(status))
+    return res.status(400).json({ error: "Status de candidatura inválido." });
+  try {
+    const result = await pool.query(
+      `UPDATE applications a SET status = $1, updated_at = NOW()
+       FROM jobs j WHERE a.id = $2 AND a.job_id = j.id AND j.company_id = $3
+       RETURNING a.id, a.candidate_id AS "candidateId", a.job_id AS "jobId",
+         a.status, a.created_at AS "createdAt", a.updated_at AS "updatedAt"`,
+      [status, req.params.id, req.user.id],
+    );
+    if (!result.rowCount)
+      return res.status(404).json({ error: "Candidatura não encontrada." });
+    await pool.query(
+      `INSERT INTO notifications (user_id, title, message, type)
+       VALUES ($1, 'Sua candidatura foi atualizada', $2, 'application')`,
+      [
+        result.rows[0].candidateId,
+        `O status da sua candidatura mudou para: ${status}.`,
+      ],
+    );
+    res.json({ application: result.rows[0] });
+  } catch (error) {
+    safeError(error, res);
+  }
+});
+
+app.post("/api/matches/:id/messages", auth(), async (req, res) => {
+  const content = String(req.body?.content ?? "").trim();
+  if (!content || content.length > 2000)
+    return res
+      .status(400)
+      .json({ error: "A mensagem deve ter de 1 a 2.000 caracteres." });
+  try {
+    const match = await pool.query(
+      `SELECT id, candidate_id AS "candidateId", company_id AS "companyId"
+       FROM matches WHERE id = $1 AND (candidate_id = $2 OR company_id = $2)`,
+      [req.params.id, req.user.id],
+    );
+    if (!match.rowCount)
+      return res.status(404).json({ error: "Conversa não encontrada." });
+    const created = await pool.query(
+      `INSERT INTO messages (match_id, sender_id, content)
+       VALUES ($1, $2, $3)
+       RETURNING id, match_id AS "matchId", sender_id AS "senderId", content,
+         created_at AS "createdAt"`,
+      [req.params.id, req.user.id, content],
+    );
+    const recipient =
+      match.rows[0].candidateId === req.user.id
+        ? match.rows[0].companyId
+        : match.rows[0].candidateId;
+    await pool.query(
+      `INSERT INTO notifications (user_id, title, message, type)
+       VALUES ($1, 'Nova mensagem', $2, 'message')`,
+      [recipient, `Você recebeu uma nova mensagem de ${req.user.name}.`],
+    );
+    res.status(201).json({ message: created.rows[0] });
+  } catch (error) {
+    safeError(error, res);
+  }
+});
+
+app.patch("/api/notifications/:id/read", auth(), async (req, res) => {
+  try {
+    const result = await pool.query(
+      "UPDATE notifications SET read = TRUE WHERE id = $1 AND user_id = $2",
+      [req.params.id, req.user.id],
+    );
+    if (!result.rowCount)
+      return res.status(404).json({ error: "Notificação não encontrada." });
+    res.status(204).end();
+  } catch (error) {
+    safeError(error, res);
+  }
+});
+
+app.post("/api/notifications/read-all", auth(), async (req, res) => {
+  try {
+    await pool.query(
+      "UPDATE notifications SET read = TRUE WHERE user_id = $1",
+      [req.user.id],
+    );
+    res.status(204).end();
+  } catch (error) {
+    safeError(error, res);
+  }
+});
+
+app.delete("/api/me", auth(), async (req, res) => {
+  try {
+    await pool.query("DELETE FROM users WHERE id = $1", [req.user.id]);
+    res.status(204).end();
+  } catch (error) {
+    safeError(error, res);
+  }
+});
+
+app.get("/api/admin/overview", auth("admin"), async (_req, res) => {
+  try {
+    const [users, jobs] = await Promise.all([
+      pool.query(`SELECT ${userColumns} FROM users ORDER BY created_at DESC`),
+      pool.query(
+        `SELECT j.id, j.company_id AS "companyId", COALESCE(u.company_name, u.name) AS company,
+          j.title, j.area, j.location, j.mode, j.level, j.salary, j.salary_min AS "salaryMin",
+          j.salary_max AS "salaryMax", j.education, j.experience_years AS "experienceYears",
+          j.description, j.requirements, j.active, j.created_at AS "createdAt"
+         FROM jobs j JOIN users u ON u.id = j.company_id ORDER BY j.created_at DESC`,
+      ),
+    ]);
+    res.json({ users: users.rows, jobs: jobs.rows });
+  } catch (error) {
+    safeError(error, res);
+  }
+});
+
+app.patch("/api/admin/users/:id/active", auth("admin"), async (req, res) => {
+  try {
+    const result = await pool.query(
+      `UPDATE users SET active = $1 WHERE id = $2 AND id <> $3
+       RETURNING id, active`,
+      [Boolean(req.body?.active), req.params.id, req.user.id],
+    );
+    if (!result.rowCount)
+      return res.status(404).json({ error: "Usuário não encontrado." });
+    res.json({ user: result.rows[0] });
+  } catch (error) {
+    safeError(error, res);
+  }
+});
+
+app.delete("/api/admin/users/:id", auth("admin"), async (req, res) => {
+  if (req.params.id === req.user.id)
+    return res.status(400).json({
+      error: "A conta administrativa atual não pode ser excluída aqui.",
+    });
+  try {
+    const result = await pool.query("DELETE FROM users WHERE id = $1", [
+      req.params.id,
+    ]);
+    if (!result.rowCount)
+      return res.status(404).json({ error: "Usuário não encontrado." });
+    res.status(204).end();
+  } catch (error) {
+    safeError(error, res);
+  }
+});
+
+app.delete("/api/admin/jobs/:id", auth("admin"), async (req, res) => {
+  try {
+    const result = await pool.query("DELETE FROM jobs WHERE id = $1", [
+      req.params.id,
+    ]);
+    if (!result.rowCount)
+      return res.status(404).json({ error: "Vaga não encontrada." });
+    res.status(204).end();
+  } catch (error) {
+    safeError(error, res);
+  }
+});
+
+app.post("/api/admin/demo/restore", auth("admin"), async (_req, res) => {
+  try {
+    const summary = await seedDemo({ reset: true });
+    res.json({ ok: true, ...summary });
+  } catch (error) {
+    safeError(error, res);
+  }
+});
+
+app.delete("/api/jobs/:id/saved", auth("candidate"), async (req, res) => {
+  try {
+    await pool.query(
+      "DELETE FROM saved_jobs WHERE user_id = $1 AND job_id = $2",
+      [req.user.id, req.params.id],
+    );
+    res.status(204).end();
+  } catch (error) {
+    safeError(error, res);
+  }
+});
+
+app.listen(port, () => {
+  console.log(`JobKeep API disponível em http://localhost:${port}`);
+});

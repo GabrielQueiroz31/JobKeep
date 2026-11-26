@@ -1,0 +1,457 @@
+import { useMemo, useState } from "react";
+import {
+  ArrowRight,
+  BriefcaseBusiness,
+  Check,
+  MapPin,
+  Plus,
+  Users,
+} from "lucide-react";
+import { Link } from "react-router-dom";
+import { useNavigate } from "react-router-dom";
+import { Button, PageHeading } from "../components/UI";
+import { useStore } from "../store";
+import type { Job } from "../types";
+function CompanyJob({
+  job,
+  onEdit,
+  onDelete,
+  interested,
+  allowDelete = true,
+}: {
+  job: Job;
+  onEdit: () => void;
+  onDelete: () => void;
+  interested: number;
+  allowDelete?: boolean;
+}) {
+  return (
+    <article className="company-job-card">
+      <div className="company-job-main">
+        <span className="job-icon-box">
+          <BriefcaseBusiness size={19} />
+        </span>
+        <div>
+          <h3>
+            <Link to={`/job/${job.id}`}>{job.title}</Link>
+          </h3>
+          <div className="job-meta company-meta">
+            <span>
+              <MapPin size={14} />
+              {job.location}
+            </span>
+            <span>{job.mode}</span>
+            <span>{job.level}</span>
+          </div>
+        </div>
+      </div>
+      <div className="company-job-stats">
+        <span className="job-status">
+          <i /> Publicada
+        </span>
+        <span className="candidate-count">
+          <Users size={15} />
+          {interested} interessados
+        </span>
+      </div>
+      <div className="company-card-actions">
+        <button className="text-action" onClick={onEdit}>
+          Editar
+        </button>
+        {allowDelete && (
+          <button className="text-action danger-text" onClick={onDelete}>
+            Excluir
+          </button>
+        )}
+      </div>
+    </article>
+  );
+}
+export function CompanyHome() {
+  const { user, data } = useStore();
+  const navigate = useNavigate();
+  const jobs = data.jobs.filter((x) => x.companyId === user?.id);
+  const interested = data.interests.filter(
+    (x) => x.action === "like" && jobs.some((j) => j.id === x.jobId),
+  );
+  const avg = jobs.length
+    ? Math.round(
+        jobs.reduce(
+          (a, j) => a + data.interests.filter((x) => x.jobId === j.id).length,
+          0,
+        ) / jobs.length,
+      )
+    : 0;
+  return (
+    <>
+      <div className="company-welcome">
+        <div>
+          <span className="welcome-kicker">
+            <BriefcaseBusiness size={14} /> PAINEL DA EMPRESA
+          </span>
+          <h1>Olá, {user?.companyName || user?.name}.</h1>
+          <p>Encontre pessoas que vão crescer junto com a sua equipe.</p>
+          <Link className="welcome-link" to="/jobs">
+            Gerenciar suas vagas <ArrowRight size={15} />
+          </Link>
+        </div>
+        <div className="company-welcome-art">
+          <span className="cw-orb cw-one" />
+          <span className="cw-orb cw-two" />
+          <Users size={55} />
+        </div>
+      </div>
+      <div className="stat-grid">
+        <div className="stat-card">
+          <span className="stat-icon stat-blue">
+            <BriefcaseBusiness size={18} />
+          </span>
+          <div>
+            <small>Vagas publicadas</small>
+            <b>{jobs.length}</b>
+          </div>
+          <span className="stat-caption">oportunidades ativas</span>
+        </div>
+        <div className="stat-card">
+          <span className="stat-icon stat-violet">
+            <Users size={18} />
+          </span>
+          <div>
+            <small>Talentos interessados</small>
+            <b>{interested.length}</b>
+          </div>
+          <span className="stat-caption">demonstraram interesse</span>
+        </div>
+        <div className="stat-card">
+          <span className="stat-icon stat-green">
+            <Check size={18} />
+          </span>
+          <div>
+            <small>Média por oportunidade</small>
+            <b>{avg}</b>
+          </div>
+          <span className="stat-caption">interesses recebidos</span>
+        </div>
+      </div>
+      <div className="section-heading">
+        <div>
+          <span className="eyebrow">VISÃO GERAL</span>
+          <h2>Suas vagas recentes</h2>
+          <p>Acompanhe as oportunidades que você está divulgando.</p>
+        </div>
+        <Link to="/jobs" className="text-link">
+          Ver todas <ArrowRight size={15} />
+        </Link>
+      </div>
+      <div className="company-job-list">
+        {jobs.slice(0, 3).map((job) => (
+          <CompanyJob
+            key={job.id}
+            job={job}
+            interested={
+              data.interests.filter(
+                (x) => x.jobId === job.id && x.action === "like",
+              ).length
+            }
+            onEdit={() => navigate("/jobs")}
+            onDelete={() => {}}
+            allowDelete={false}
+          />
+        ))}
+      </div>
+      <div className="profile-tip">
+        <span className="tip-icon">
+          <Users size={18} />
+        </span>
+        <div>
+          <b>Uma boa descrição atrai as pessoas certas.</b>
+          <p>
+            Conte sobre a cultura, os desafios e o que torna sua empresa
+            especial.
+          </p>
+        </div>
+        <Link to="/profile">
+          Editar perfil <ArrowRight size={15} />
+        </Link>
+      </div>
+    </>
+  );
+}
+export function CompanyJobsPage() {
+  const { user, data, saveJob, deleteJob } = useStore();
+  const [query, setQuery] = useState("");
+  const jobs = useMemo(
+    () =>
+      data.jobs.filter(
+        (j) =>
+          j.companyId === user?.id &&
+          `${j.title} ${j.area}`.toLowerCase().includes(query.toLowerCase()),
+      ),
+    [data.jobs, user, query],
+  );
+  const [editing, setEditing] = useState<Job | null | false>(false);
+  const [error, setError] = useState("");
+  async function save(e: React.FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    const f = new FormData(e.currentTarget);
+    const title = String(f.get("title")).trim();
+    if (!title) {
+      setError("Informe o título da vaga.");
+      return;
+    }
+    try {
+      await saveJob({
+        id: editing ? editing.id : crypto.randomUUID(),
+        companyId: user!.id,
+        company: user!.companyName || user!.name,
+        title,
+        area: String(f.get("area")),
+        location: String(f.get("location")),
+        mode: String(f.get("mode")),
+        level: String(f.get("level")),
+        salary: String(f.get("salary")),
+        salaryMin: Number(f.get("salaryMin")) || undefined,
+        salaryMax: Number(f.get("salaryMax")) || undefined,
+        education: String(f.get("education")),
+        experienceYears: Number(f.get("experienceYears")) || undefined,
+        description: String(f.get("description")),
+        requirements: String(f.get("requirements")),
+        createdAt: editing ? editing.createdAt : new Date().toISOString(),
+      });
+      setEditing(false);
+      setError("");
+    } catch (saveError) {
+      setError(
+        saveError instanceof Error
+          ? saveError.message
+          : "Falha ao salvar vaga.",
+      );
+    }
+  }
+  return (
+    <>
+      <PageHeading
+        eyebrow="RECRUTAMENTO"
+        title="Gerenciar vagas"
+        description="Publique e acompanhe as oportunidades da sua empresa."
+        action={
+          <Button onClick={() => setEditing(null)}>
+            <Plus size={17} /> Nova vaga
+          </Button>
+        }
+      />
+      <div className="management-toolbar">
+        <div className="search-box">
+          <input
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder="Buscar vaga por título ou área"
+          />
+        </div>
+        <span className="total-label">
+          {jobs.length}{" "}
+          {jobs.length === 1 ? "vaga publicada" : "vagas publicadas"}
+        </span>
+      </div>
+      <div className="company-job-list management-list">
+        {jobs.map((j) => (
+          <CompanyJob
+            key={j.id}
+            job={j}
+            interested={
+              data.interests.filter(
+                (x) => x.jobId === j.id && x.action === "like",
+              ).length
+            }
+            onEdit={() => setEditing(j)}
+            onDelete={() => {
+              if (window.confirm(`Excluir a vaga “${j.title}”?`))
+                void deleteJob(j.id).catch(() =>
+                  setError("Não foi possível excluir a vaga."),
+                );
+            }}
+          />
+        ))}
+        {!jobs.length && (
+          <div className="empty-state">
+            <span>
+              <BriefcaseBusiness size={22} />
+            </span>
+            <h3>
+              {query
+                ? "Nenhuma vaga encontrada"
+                : "Você ainda não publicou vagas"}
+            </h3>
+            <p>
+              {query
+                ? "Tente buscar outro cargo ou área."
+                : "Crie sua primeira oportunidade para começar a encontrar talentos."}
+            </p>
+            <Button onClick={() => setEditing(null)}>
+              <Plus size={16} /> Publicar vaga
+            </Button>
+          </div>
+        )}
+      </div>
+      {editing !== false && (
+        <div
+          className="modal-backdrop"
+          onMouseDown={(e) => {
+            if (e.target === e.currentTarget) setEditing(false);
+          }}
+        >
+          <section className="modal modal-wide">
+            <header className="modal-head">
+              <div>
+                <span className="eyebrow">NOVA OPORTUNIDADE</span>
+                <h2>{editing ? "Editar vaga" : "Publicar uma vaga"}</h2>
+              </div>
+              <button
+                className="icon-button"
+                onClick={() => setEditing(false)}
+                aria-label="Fechar"
+              >
+                ×
+              </button>
+            </header>
+            {error && <div className="form-error">{error}</div>}
+            <form onSubmit={save} className="job-form">
+              <label className="field">
+                <span>Título da vaga</span>
+                <input
+                  name="title"
+                  defaultValue={editing?.title}
+                  placeholder="Ex.: Product Designer Sênior"
+                  required
+                />
+              </label>
+              <div className="form-row">
+                <label className="field">
+                  <span>Área profissional</span>
+                  <input
+                    name="area"
+                    defaultValue={editing?.area}
+                    placeholder="Ex.: Design"
+                    required
+                  />
+                </label>
+                <label className="field">
+                  <span>Nível</span>
+                  <select name="level" defaultValue={editing?.level || "Pleno"}>
+                    <option>Estágio</option>
+                    <option>Júnior</option>
+                    <option>Pleno</option>
+                    <option>Sênior</option>
+                    <option>Especialista</option>
+                  </select>
+                </label>
+              </div>
+              <div className="form-row">
+                <label className="field">
+                  <span>Localização</span>
+                  <input
+                    name="location"
+                    defaultValue={editing?.location}
+                    placeholder="Ex.: São Paulo, SP"
+                    required
+                  />
+                </label>
+                <label className="field">
+                  <span>Modalidade</span>
+                  <select name="mode" defaultValue={editing?.mode || "Remoto"}>
+                    <option>Remoto</option>
+                    <option>Híbrido</option>
+                    <option>Presencial</option>
+                  </select>
+                </label>
+              </div>
+              <label className="field">
+                <span>Faixa salarial</span>
+                <input
+                  name="salary"
+                  defaultValue={editing?.salary}
+                  placeholder="Ex.: R$ 6.000 – R$ 9.000"
+                />
+              </label>
+              <div className="form-row">
+                <label className="field">
+                  <span>Salário mínimo (R$)</span>
+                  <input
+                    name="salaryMin"
+                    type="number"
+                    min="0"
+                    defaultValue={editing?.salaryMin}
+                    placeholder="6000"
+                  />
+                </label>
+                <label className="field">
+                  <span>Salário máximo (R$)</span>
+                  <input
+                    name="salaryMax"
+                    type="number"
+                    min="0"
+                    defaultValue={editing?.salaryMax}
+                    placeholder="9000"
+                  />
+                </label>
+              </div>
+              <div className="form-row">
+                <label className="field">
+                  <span>Experiência mínima (anos)</span>
+                  <input
+                    name="experienceYears"
+                    type="number"
+                    min="0"
+                    defaultValue={editing?.experienceYears}
+                    placeholder="3"
+                  />
+                </label>
+                <label className="field">
+                  <span>Formação desejada</span>
+                  <input
+                    name="education"
+                    defaultValue={editing?.education}
+                    placeholder="Ex.: Design ou áreas correlatas"
+                  />
+                </label>
+              </div>
+              <label className="field">
+                <span>Descrição da vaga</span>
+                <textarea
+                  name="description"
+                  defaultValue={editing?.description}
+                  placeholder="Conte sobre os desafios e responsabilidades..."
+                  rows={4}
+                  required
+                />
+              </label>
+              <label className="field">
+                <span>Requisitos e habilidades</span>
+                <input
+                  name="requirements"
+                  defaultValue={editing?.requirements}
+                  placeholder="Separe as habilidades por vírgula"
+                  required
+                />
+                <small>Use vírgulas para separar os requisitos.</small>
+              </label>
+              <div className="modal-actions">
+                <Button
+                  type="button"
+                  variant="secondary"
+                  onClick={() => setEditing(false)}
+                >
+                  Cancelar
+                </Button>
+                <Button type="submit">
+                  {editing ? "Salvar alterações" : "Publicar vaga"}{" "}
+                  <ArrowRight size={16} />
+                </Button>
+              </div>
+            </form>
+          </section>
+        </div>
+      )}
+    </>
+  );
+}
