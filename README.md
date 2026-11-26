@@ -22,7 +22,7 @@ Para rodar este projeto na sua máquina, será necessário ter instalado o **Nod
 Abra o terminal e execute:
 ```bash
 # Clone este repositório
-git clone https://github.com/<seu-usuario>/JobKeep.git
+git clone https://github.com/GabrielQueiroz31/JobKeep.git
 
 # Acesse a pasta do projeto
 cd JobKeep
