@@ -1236,6 +1236,31 @@ class _ProfileTabState extends State<ProfileTab> {
   }
 
   @override
+  void didUpdateWidget(covariant ProfileTab oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    _name.text = stringValue(widget.user['name']);
+    _title.text = stringValue(widget.user['title']);
+    _location.text = stringValue(widget.user['location']);
+    _bio.text = stringValue(widget.user['bio']);
+    _skills.text = _stringList(widget.user['skills']).join(', ');
+    _companyName.text = stringValue(widget.user['companyName']);
+    _website.text = stringValue(widget.user['website']);
+    _industry.text = stringValue(widget.user['industry']);
+    _phone.text = stringValue(widget.user['phone']);
+    _size.text = stringValue(widget.user['size']);
+    _salaryMin.text = stringValue(widget.user['salaryMin']);
+    _salaryMax.text = stringValue(widget.user['salaryMax']);
+    _experience.text = stringValue(widget.user['experience']);
+    _education.text = stringValue(widget.user['education']);
+    _preferredAreas.text = _stringList(
+      widget.user['preferredAreas'],
+    ).join(', ');
+    const modes = {'Remoto', 'Híbrido', 'Presencial', 'Indiferente'};
+    final savedMode = stringValue(widget.user['workMode'], 'Indiferente');
+    _workMode = modes.contains(savedMode) ? savedMode : 'Indiferente';
+  }
+
+  @override
   void dispose() {
     _name.dispose();
     _title.dispose();
@@ -1255,9 +1280,14 @@ class _ProfileTabState extends State<ProfileTab> {
     super.dispose();
   }
 
+  int? _parseBrlInput(String text) {
+    final digits = text.replaceAll(RegExp(r'[^0-9]'), '');
+    return digits.isEmpty ? null : int.tryParse(digits);
+  }
+
   Future<void> _save() async {
-    final minimum = int.tryParse(_salaryMin.text.trim());
-    final maximum = int.tryParse(_salaryMax.text.trim());
+    final minimum = _parseBrlInput(_salaryMin.text);
+    final maximum = _parseBrlInput(_salaryMax.text);
     if (!_company &&
         ((_salaryMin.text.trim().isNotEmpty && minimum == null) ||
             (_salaryMax.text.trim().isNotEmpty && maximum == null) ||
@@ -1532,10 +1562,15 @@ class _JobEditorDialogState extends State<JobEditorDialog> {
     super.dispose();
   }
 
+  int? _parseBrlInput(String text) {
+    final digits = text.replaceAll(RegExp(r'[^0-9]'), '');
+    return digits.isEmpty ? null : int.tryParse(digits);
+  }
+
   void _save() {
     if (!_form.currentState!.validate()) return;
-    final min = int.tryParse(_fields['salaryMin']!.text);
-    final max = int.tryParse(_fields['salaryMax']!.text);
+    final min = _parseBrlInput(_fields['salaryMin']!.text);
+    final max = _parseBrlInput(_fields['salaryMax']!.text);
     if ((min == null) != (max == null) ||
         (min != null && max != null && min > max)) {
       ScaffoldMessenger.of(context).showSnackBar(

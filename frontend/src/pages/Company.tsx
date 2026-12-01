@@ -336,7 +336,11 @@ export function CompanyJobsPage() {
               </button>
             </header>
             {error && <div className="form-error">{error}</div>}
-            <form onSubmit={save} className="job-form">
+            <form
+              key={editing?.id ?? "new"}
+              onSubmit={save}
+              className="job-form"
+            >
               <label className="field">
                 <span>Título da vaga</span>
                 <input
@@ -437,11 +441,11 @@ export function CompanyJobsPage() {
                   />
                 </label>
                 <label className="field">
-                  <span>Formação desejada</span>
+                  <span>Escolaridade / Formação desejada</span>
                   <input
                     name="education"
                     defaultValue={editing?.education}
-                    placeholder="Ex.: Design ou áreas correlatas"
+                    placeholder="Ex.: Ensino Médio, Técnico em TI ou Superior"
                   />
                 </label>
               </div>

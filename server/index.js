@@ -350,12 +350,15 @@ const profileFields = {
 };
 
 app.patch("/api/me", auth(), async (req, res) => {
-  const entries = Object.entries(req.body ?? {}).filter(
-    ([key]) => profileFields[key],
-  );
-  if ("salaryMin" in (req.body ?? {}) || "salaryMax" in (req.body ?? {})) {
-    const min = req.body.salaryMin === null ? null : Number(req.body.salaryMin);
-    const max = req.body.salaryMax === null ? null : Number(req.body.salaryMax);
+  const body = req.body ?? {};
+  const entries = Object.entries(body).filter(([key]) => profileFields[key]);
+  if ("salaryMin" in body || "salaryMax" in body) {
+    const min = body.salaryMin === null || body.salaryMin === undefined
+      ? null
+      : Number(body.salaryMin);
+    const max = body.salaryMax === null || body.salaryMax === undefined
+      ? null
+      : Number(body.salaryMax);
     if (
       (min !== null && (!Number.isInteger(min) || min < 0)) ||
       (max !== null && (!Number.isInteger(max) || max < 0)) ||
@@ -368,7 +371,18 @@ app.patch("/api/me", auth(), async (req, res) => {
     }
   }
   if (!entries.length) return res.json({ user: req.user });
-  const values = entries.map(([, value]) => value);
+  const values = entries.map(([key, value]) => {
+    if (key === "experiences" || key === "educationItems") {
+      return JSON.stringify(Array.isArray(value) ? value : []);
+    }
+    if (key === "preferredAreas" || key === "skills") {
+      return Array.isArray(value) ? value : [];
+    }
+    if (key === "salaryMin" || key === "salaryMax") {
+      return value === null || value === undefined ? null : Number(value);
+    }
+    return value;
+  });
   const assignments = entries.map(
     ([key], index) => `${profileFields[key]} = $${index + 1}`,
   );

@@ -397,7 +397,31 @@ export function ProfilePage() {
                 </div>
               </header>
               {error && <div className="form-error">{error}</div>}
-              <form onSubmit={save} className="profile-form">
+              <form
+                key={JSON.stringify({
+                  id: user.id,
+                  name: user.name,
+                  title: user.title,
+                  location: user.location,
+                  phone: user.phone,
+                  salaryMin: user.salaryMin,
+                  salaryMax: user.salaryMax,
+                  workMode: user.workMode,
+                  preferredAreas: user.preferredAreas,
+                  skills: user.skills,
+                  bio: user.bio,
+                  experience: user.experience,
+                  education: user.education,
+                  companyName: user.companyName,
+                  website: user.website,
+                  industry: user.industry,
+                  size: user.size,
+                  experiences: user.experiences,
+                  educationItems: user.educationItems,
+                })}
+                onSubmit={save}
+                className="profile-form"
+              >
                 <label className="field">
                   <span>{candidate ? "Nome completo" : "Seu nome"}</span>
                   <input name="name" defaultValue={user.name} required />
@@ -594,6 +618,7 @@ export function ProfilePage() {
                     </label>
                   </>
                 )}
+                {error && <div className="form-error">{error}</div>}
                 <div className="profile-save">
                   <Button type="submit">
                     <Check size={16} /> Salvar alterações
