@@ -122,10 +122,16 @@ O app está em `mobile/` e usa a mesma API e o mesmo PostgreSQL. Mantenha a API 
 ```bash
 cd mobile
 flutter pub get
-flutter run --dart-define=API_BASE_URL=http://10.0.2.2:3001/api/
+flutter run -v
 ```
 
-`10.0.2.2` é o endereço do computador visto pelo emulador Android. Para o simulador iOS, use `http://127.0.0.1:3001/api/`. Em um celular físico Android ou iOS, use o IP local do computador na mesma rede Wi-Fi, por exemplo `http://192.168.1.20:3001/api/`, e permita conexões à porta 3001 no firewall. Em produção, configure uma URL HTTPS. Os tokens mobile ficam no armazenamento seguro do dispositivo.
+`10.0.2.2` é o endereço do computador visto pelo emulador padrão do Android Studio (AVD). Em emuladores de terceiros (como **BlueStacks**, Nox ou LDPlayer) ou em um celular físico Android/iOS na mesma rede, `10.0.2.2` pode não alcançar a API; nesse caso, descubra o IPv4 da sua máquina (`ipconfig` no Windows) e passe na inicialização:
+
+```bash
+flutter run --dart-define=API_BASE_URL=http://SEU_IP_LOCAL:3001/api/
+```
+
+Para o simulador iOS, use `http://127.0.0.1:3001/api/`. Em produção, configure uma URL HTTPS. Os tokens mobile ficam no armazenamento seguro do dispositivo.
 
 No simulador iOS, rode dentro de `mobile/`:
 

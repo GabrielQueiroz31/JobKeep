@@ -4,6 +4,7 @@ import '../data/api_client.dart';
 import '../models.dart';
 import '../services/compatibility.dart';
 import 'chat_screen.dart';
+import 'notifications_screen.dart';
 
 class HomeShell extends StatefulWidget {
   const HomeShell({
@@ -74,6 +75,7 @@ class _HomeShellState extends State<HomeShell> {
   @override
   Widget build(BuildContext context) {
     final jobs = _list('jobs').map(JobKeepJob.new).toList();
+    final savedJobIds = _stringList(widget.bootstrap['savedJobs']).toSet();
     final userData = Map<String, dynamic>.from(widget.bootstrap['user'] as Map);
     final isCompany = _user.isCompany;
     final pages = isCompany
@@ -134,11 +136,35 @@ class _HomeShellState extends State<HomeShell> {
               user: userData,
               jobs: jobs.where((job) => job.active).toList(),
               interests: _list('interests'),
+              savedJobIds: savedJobIds,
               onRefresh: widget.onRefresh,
               onRespond: (jobId, action) => _run(() async {
                 await widget.api.put('/jobs/$jobId/interest', {
                   'action': action,
                 });
+              }),
+              onToggleSaved: (jobId, saved) => _run(() async {
+                if (saved) {
+                  await widget.api.delete('/jobs/$jobId/saved');
+                } else {
+                  await widget.api.put('/jobs/$jobId/saved');
+                }
+              }),
+            ),
+            SavedJobsTab(
+              jobs: jobs.where((job) => savedJobIds.contains(job.id)).toList(),
+              savedJobIds: savedJobIds,
+              onRespond: (jobId, action) => _run(() async {
+                await widget.api.put('/jobs/$jobId/interest', {
+                  'action': action,
+                });
+              }),
+              onToggleSaved: (jobId, saved) => _run(() async {
+                if (saved) {
+                  await widget.api.delete('/jobs/$jobId/saved');
+                } else {
+                  await widget.api.put('/jobs/$jobId/saved');
+                }
               }),
             ),
             ApplicationsTab(
@@ -191,6 +217,10 @@ class _HomeShellState extends State<HomeShell> {
               label: 'Explorar',
             ),
             NavigationDestination(
+              icon: Icon(Icons.bookmark_border_rounded),
+              label: 'Salvas',
+            ),
+            NavigationDestination(
               icon: Icon(Icons.assignment_outlined),
               label: 'Candidaturas',
             ),
@@ -213,6 +243,30 @@ class _HomeShellState extends State<HomeShell> {
             tooltip: 'Atualizar dados',
             onPressed: _refresh,
             icon: const Icon(Icons.refresh),
+          ),
+          Builder(
+            builder: (context) {
+              final unread = _list(
+                'notifications',
+              ).where((item) => item['read'] != true).length;
+              return IconButton(
+                tooltip: 'Notificações',
+                onPressed: () => Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => NotificationsScreen(
+                      api: widget.api,
+                      initialNotifications: _list('notifications'),
+                      onChanged: _refresh,
+                    ),
+                  ),
+                ),
+                icon: Badge(
+                  isLabelVisible: unread > 0,
+                  label: Text(unread > 99 ? '99+' : '$unread'),
+                  child: const Icon(Icons.notifications_none_rounded),
+                ),
+              );
+            },
           ),
           PopupMenuButton<String>(
             tooltip: 'Conta',
@@ -317,16 +371,20 @@ class CandidateJobsTab extends StatelessWidget {
     required this.user,
     required this.jobs,
     required this.interests,
+    required this.savedJobIds,
     required this.onRefresh,
     required this.onRespond,
+    required this.onToggleSaved,
     super.key,
   });
 
   final JsonMap user;
   final List<JobKeepJob> jobs;
   final List<JsonMap> interests;
+  final Set<String> savedJobIds;
   final Future<void> Function() onRefresh;
   final Future<void> Function(String jobId, String action) onRespond;
+  final Future<void> Function(String jobId, bool saved) onToggleSaved;
 
   @override
   Widget build(BuildContext context) {
@@ -368,6 +426,9 @@ class CandidateJobsTab extends StatelessWidget {
                 child: _JobCard(
                   job: job,
                   compatibility: score,
+                  saved: savedJobIds.contains(job.id),
+                  onToggleSaved: () =>
+                      onToggleSaved(job.id, savedJobIds.contains(job.id)),
                   onLike: () => onRespond(job.id, 'like'),
                   onSkip: () => onRespond(job.id, 'skip'),
                 ),
@@ -379,16 +440,78 @@ class CandidateJobsTab extends StatelessWidget {
   }
 }
 
+class SavedJobsTab extends StatelessWidget {
+  const SavedJobsTab({
+    required this.jobs,
+    required this.savedJobIds,
+    required this.onRespond,
+    required this.onToggleSaved,
+    super.key,
+  });
+
+  final List<JobKeepJob> jobs;
+  final Set<String> savedJobIds;
+  final Future<void> Function(String jobId, String action) onRespond;
+  final Future<void> Function(String jobId, bool saved) onToggleSaved;
+
+  @override
+  Widget build(BuildContext context) => ListView(
+    padding: const EdgeInsets.fromLTRB(20, 22, 20, 28),
+    children: [
+      Text(
+        'Vagas salvas',
+        style: Theme.of(
+          context,
+        ).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w800),
+      ),
+      const SizedBox(height: 6),
+      const Text(
+        'Guarde oportunidades para consultar quando quiser.',
+        style: TextStyle(color: Color(0xFF65738A)),
+      ),
+      const SizedBox(height: 18),
+      if (jobs.isEmpty)
+        const _EmptyCard(
+          icon: Icons.bookmark_border_rounded,
+          title: 'Nenhuma vaga salva',
+          message: 'Toque no marcador de uma oportunidade para guardá-la aqui.',
+        )
+      else
+        ...jobs.map((job) {
+          final saved = savedJobIds.contains(job.id);
+          return Padding(
+            padding: const EdgeInsets.only(bottom: 14),
+            child: _JobCard(
+              job: job,
+              compatibility: 0,
+              showCompatibility: false,
+              saved: saved,
+              onToggleSaved: () => onToggleSaved(job.id, saved),
+              onLike: () => onRespond(job.id, 'like'),
+              onSkip: () => onRespond(job.id, 'skip'),
+            ),
+          );
+        }),
+    ],
+  );
+}
+
 class _JobCard extends StatelessWidget {
   const _JobCard({
     required this.job,
     required this.compatibility,
+    required this.saved,
+    required this.onToggleSaved,
     required this.onLike,
     required this.onSkip,
+    this.showCompatibility = true,
   });
 
   final JobKeepJob job;
   final int compatibility;
+  final bool saved;
+  final bool showCompatibility;
+  final VoidCallback onToggleSaved;
   final VoidCallback onLike;
   final VoidCallback onSkip;
 
@@ -424,23 +547,34 @@ class _JobCard extends StatelessWidget {
                     ],
                   ),
                 ),
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 9,
-                    vertical: 6,
-                  ),
-                  decoration: BoxDecoration(
-                    color: const Color(0xFFF1EDFF),
-                    borderRadius: BorderRadius.circular(20),
-                  ),
-                  child: Text(
-                    '$compatibility%',
-                    style: const TextStyle(
-                      color: Color(0xFF6036D9),
-                      fontWeight: FontWeight.w800,
-                    ),
+                IconButton(
+                  tooltip: saved ? 'Remover dos salvos' : 'Salvar vaga',
+                  onPressed: onToggleSaved,
+                  icon: Icon(
+                    saved
+                        ? Icons.bookmark_rounded
+                        : Icons.bookmark_border_rounded,
+                    color: saved ? const Color(0xFF6036D9) : null,
                   ),
                 ),
+                if (showCompatibility)
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 9,
+                      vertical: 6,
+                    ),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFF1EDFF),
+                      borderRadius: BorderRadius.circular(20),
+                    ),
+                    child: Text(
+                      '$compatibility%',
+                      style: const TextStyle(
+                        color: Color(0xFF6036D9),
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                  ),
               ],
             ),
             const SizedBox(height: 14),
