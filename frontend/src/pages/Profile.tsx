@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from "react";
+import { useRef, useState, type FormEvent } from "react";
 import {
   Building2,
   Check,
@@ -13,8 +13,33 @@ import {
 import { useLocation, useNavigate } from "react-router-dom";
 import { Button, Modal, PageHeading } from "../components/UI";
 import { useStore } from "../store";
+import { apiRequest } from "../api";
 import type { Education, Experience } from "../types";
+import type { ResumeImportDraft } from "../types";
 import { formatBRL, formatBRLInput, parseBRLInput, parseLegacySalaryRange } from "../services/compatibility";
+
+const companyFonts = [
+  { label: "Arial", value: "Arial, sans-serif" },
+  { label: "Arial Black", value: '"Arial Black", sans-serif' },
+  { label: "Trebuchet MS", value: '"Trebuchet MS", sans-serif' },
+  { label: "Verdana", value: "Verdana, sans-serif" },
+  { label: "Tahoma", value: "Tahoma, sans-serif" },
+  { label: "Segoe UI", value: '"Segoe UI", sans-serif' },
+  { label: "Calibri", value: "Calibri, sans-serif" },
+  { label: "Franklin Gothic", value: '"Franklin Gothic Medium", sans-serif' },
+  { label: "Gill Sans", value: '"Gill Sans", sans-serif' },
+  { label: "Impact", value: "Impact, sans-serif" },
+  { label: "Georgia", value: "Georgia, serif" },
+  { label: "Times New Roman", value: '"Times New Roman", serif' },
+  { label: "Palatino", value: '"Palatino Linotype", serif' },
+  { label: "Garamond", value: "Garamond, serif" },
+  { label: "Cambria", value: "Cambria, serif" },
+  { label: "System UI", value: "system-ui, sans-serif" },
+  { label: "Lucida Sans", value: '"Lucida Sans Unicode", sans-serif' },
+  { label: "Courier New", value: '"Courier New", monospace' },
+  { label: "Lucida Console", value: '"Lucida Console", monospace' },
+  { label: "Monospace", value: "monospace" },
+];
 
 function MonthYearFields({
   name,
@@ -80,12 +105,19 @@ export function ProfilePage() {
   const [editing, setEditing] = useState(onboarding);
   const [skill, setSkill] = useState("");
   const [error, setError] = useState("");
+  const [resumeBusy, setResumeBusy] = useState(false);
+  const [companyLogoPreview, setCompanyLogoPreview] = useState(user?.companyLogoUrl ?? "");
+  const [companyBannerColor, setCompanyBannerColor] = useState(user?.companyBannerColor ?? "#4f46e5");
+  const [companyFontFamily, setCompanyFontFamily] = useState(user?.companyFontFamily ?? "Arial, sans-serif");
+  const companyLogoInput = useRef<HTMLInputElement>(null);
   const [experienceEditor, setExperienceEditor] = useState<
     string | "new" | null
   >(null);
   const [educationEditor, setEducationEditor] = useState<string | "new" | null>(
     null,
   );
+  const [projectEditor, setProjectEditor] = useState<string | "new" | null>(null);
+  const [certificationEditor, setCertificationEditor] = useState<number | "new" | null>(null);
   if (!user) return null;
   const currentUser = user;
   const candidate = currentUser.role === "candidate";
@@ -134,6 +166,9 @@ export function ProfilePage() {
       next.website = String(f.get("website"));
       next.industry = String(f.get("industry"));
       next.size = String(f.get("size"));
+      next.companyLogoUrl = companyLogoPreview;
+      next.companyBannerColor = companyBannerColor;
+      next.companyFontFamily = companyFontFamily;
     }
     try {
       await updateUser(next);
@@ -230,38 +265,70 @@ export function ProfilePage() {
       );
     }
   }
+  async function saveProject(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const form = new FormData(event.currentTarget);
+    const project = { id: projectEditor === "new" ? crypto.randomUUID() : projectEditor!, title: String(form.get("title")).trim(), description: String(form.get("description")).trim(), technologies: String(form.get("technologies")).split(",").map((item) => item.trim()).filter(Boolean), url: String(form.get("url")).trim() };
+    const projects = [...(currentUser.projects ?? [])];
+    const index = projects.findIndex((item) => item.id === project.id);
+    if (index < 0) projects.push(project); else projects[index] = project;
+    try { await updateUser({ ...currentUser, projects }); setProjectEditor(null); setError(""); }
+    catch (cause) { setError(cause instanceof Error ? cause.message : "Não foi possível salvar o projeto."); }
+  }
+  async function saveCertification(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const form = new FormData(event.currentTarget);
+    const value = String(form.get("certification")).trim();
+    const certifications = [...(currentUser.certifications ?? [])];
+    if (certificationEditor === "new") certifications.push(value); else certifications[certificationEditor!] = value;
+    try { await updateUser({ ...currentUser, certifications: [...new Set(certifications.filter(Boolean))] }); setCertificationEditor(null); setError(""); }
+    catch (cause) { setError(cause instanceof Error ? cause.message : "Não foi possível salvar a certificação."); }
+  }
   async function uploadResume(file?: File) {
     if (!file) return;
-    if (file.type !== "application/pdf") {
-      setError("Envie o currículo em formato PDF.");
+    if (file.type !== "application/pdf" || file.size > 1_500_000) {
+      setError("Envie um currículo PDF de até 1,5 MB.");
       return;
     }
-    if (file.size > 1_500_000) {
-      setError("O arquivo deve ter no máximo 1,5 MB.");
-      return;
-    }
-    const reader = new FileReader();
-    reader.onload = async () => {
-      try {
-        await updateUser({
-          ...currentUser,
-          resume: {
-            name: file.name,
-            mimeType: file.type,
-            size: file.size,
-            dataUrl: String(reader.result),
-          },
-        });
-        setError("");
-      } catch (uploadError) {
-        setError(
-          uploadError instanceof Error
-            ? uploadError.message
-            : "Não foi possível salvar o currículo.",
-        );
+    setResumeBusy(true);
+    setError("");
+    try {
+      const dataUrl = await new Promise<string>((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(String(reader.result));
+        reader.onerror = () => reject(new Error("Não foi possível ler o PDF."));
+        reader.readAsDataURL(file);
+      });
+      const draft = await apiRequest<ResumeImportDraft>("/me/resume/analyze", {
+        method: "POST", body: JSON.stringify({ filename: file.name, dataUrl }),
+      });
+      const replacingResume = Boolean(currentUser.resume);
+      const hasExtractedData = Boolean(
+        draft.title || draft.location || draft.bio || draft.skills.length ||
+        draft.experiences.length || draft.educationItems.length ||
+        draft.projects.length || draft.certifications.length,
+      );
+      if (!hasExtractedData) {
+        throw new Error("Não encontrei informações no currículo. O currículo e os dados atuais foram mantidos.");
       }
-    };
-    reader.readAsDataURL(file);
+      await updateUser({
+        ...currentUser,
+        title: replacingResume ? draft.title : (draft.title || currentUser.title || ""),
+        location: replacingResume ? draft.location : (draft.location || currentUser.location || ""),
+        bio: replacingResume ? draft.bio : (draft.bio || currentUser.bio || ""),
+        skills: replacingResume ? draft.skills : [...new Set([...(currentUser.skills ?? []), ...draft.skills])],
+        experiences: replacingResume ? draft.experiences : [...(currentUser.experiences ?? []), ...draft.experiences].filter((item, index, all) => all.findIndex((other) => other.role.toLowerCase() === item.role.toLowerCase() && other.company.toLowerCase() === item.company.toLowerCase() && other.startDate === item.startDate) === index),
+        educationItems: replacingResume ? draft.educationItems : [...(currentUser.educationItems ?? []), ...draft.educationItems].filter((item, index, all) => all.findIndex((other) => other.course.toLowerCase() === item.course.toLowerCase() && other.institution.toLowerCase() === item.institution.toLowerCase()) === index),
+        projects: replacingResume ? draft.projects : [...(currentUser.projects ?? []), ...draft.projects].filter((item, index, all) => all.findIndex((other) => other.title.toLowerCase() === item.title.toLowerCase()) === index),
+        certifications: replacingResume ? draft.certifications : [...new Set([...(currentUser.certifications ?? []), ...draft.certifications])],
+        ...(replacingResume ? { experience: "", education: "" } : {}),
+        resume: { name: file.name, mimeType: file.type, size: file.size, dataUrl },
+      });
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Não foi possível analisar o currículo.");
+    } finally {
+      setResumeBusy(false);
+    }
   }
   async function removeResume() {
     try {
@@ -275,12 +342,28 @@ export function ProfilePage() {
       );
     }
   }
+  async function clearSection(field: "skills" | "experiences" | "educationItems" | "projects" | "certifications", label: string) {
+    const confirmed = window.confirm(`Excluir todos os itens de ${label}? Essa ação não pode ser desfeita.`);
+    if (!confirmed) return;
+    setError("");
+    try {
+      await updateUser({
+        ...currentUser,
+        [field]: [],
+        ...(field === "experiences" ? { experience: "" } : {}),
+        ...(field === "educationItems" ? { education: "" } : {}),
+      });
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Não foi possível excluir os dados do perfil.");
+    }
+  }
   const experienceToEdit = currentUser.experiences?.find(
     (item) => item.id === experienceEditor,
   );
   const educationToEdit = currentUser.educationItems?.find(
     (item) => item.id === educationEditor,
   );
+  const projectToEdit = currentUser.projects?.find((item) => item.id === projectEditor);
   return (
     <>
       <PageHeading
@@ -317,11 +400,8 @@ export function ProfilePage() {
             <Check size={19} />
           </span>
           <div>
-            <h2>Conta criada! Vamos completar seu perfil.</h2>
-            <p>
-              Adicione suas habilidades, experiências e preferências para
-              receber recomendações de vagas mais alinhadas com você.
-            </p>
+            <h2>{candidate ? "Conta criada! Vamos completar seu perfil profissional." : "Conta criada! Vamos apresentar sua empresa."}</h2>
+            <p>{candidate ? "Adicione suas habilidades, experiências e preferências para receber recomendações de vagas mais alinhadas com você." : "Adicione a identidade e as informações da empresa para atrair talentos e personalizar suas vagas."}</p>
           </div>
           <span className="onboarding-step">1 de 1 · Seu perfil</span>
         </section>
@@ -334,7 +414,7 @@ export function ProfilePage() {
           <div
             className={`profile-avatar-large ${candidate ? "avatar-candidate" : "avatar-company"}`}
           >
-            {candidate ? <UserRound size={32} /> : <Building2 size={32} />}
+            {candidate ? <UserRound size={32} /> : user.companyLogoUrl ? <img src={user.companyLogoUrl} alt="Logo da empresa" /> : <Building2 size={32} />}
           </div>
           <h2>{candidate ? user.name : user.companyName || user.name}</h2>
           <p className="profile-title">
@@ -426,6 +506,7 @@ export function ProfilePage() {
                   <span>{candidate ? "Nome completo" : "Seu nome"}</span>
                   <input name="name" defaultValue={user.name} required />
                 </label>
+                {candidate && <p className="resume-help">O PDF será enviado ao serviço de IA configurado no JobKeep para classificar e adicionar automaticamente os dados ao seu perfil.</p>}
                 {candidate ? (
                   <>
                     <label className="field">
@@ -616,6 +697,47 @@ export function ProfilePage() {
                         placeholder="(11) 99999-0000"
                       />
                     </label>
+                    <div className="job-branding-fields">
+                      <div className="field">
+                        <span>Logo da empresa</span>
+                        <div className="job-logo-picker">
+                          {companyLogoPreview ? <img src={companyLogoPreview} alt="Prévia da logo da empresa" /> : <span>{user.companyName?.slice(0, 1) || user.name.slice(0, 1)}</span>}
+                          <div>
+                            <Button type="button" variant="secondary" onClick={() => companyLogoInput.current?.click()}>{companyLogoPreview ? "Trocar logo" : "Enviar logo"}</Button>
+                            {companyLogoPreview && <Button type="button" variant="secondary" onClick={() => { setCompanyLogoPreview(""); if (companyLogoInput.current) companyLogoInput.current.value = ""; }}>Remover</Button>}
+                            <small>PNG, JPG ou WebP. Até 1 MB.</small>
+                          </div>
+                          <input ref={companyLogoInput} type="file" accept="image/png,image/jpeg,image/webp" hidden onChange={(event) => {
+                            const file = event.target.files?.[0];
+                            if (!file) return;
+                            if (!/^image\/(png|jpeg|webp)$/.test(file.type) || file.size > 1024 * 1024) {
+                              setError("Escolha uma imagem PNG, JPG ou WebP de até 1 MB.");
+                              event.target.value = "";
+                              return;
+                            }
+                            const reader = new FileReader();
+                            reader.onload = () => { setCompanyLogoPreview(String(reader.result ?? "")); setError(""); };
+                            reader.onerror = () => setError("Não foi possível ler o arquivo da logo.");
+                            reader.readAsDataURL(file);
+                          }} />
+                        </div>
+                      </div>
+                      <label className="field">
+                        <span>Cor padrão dos banners das vagas</span>
+                        <div className="job-banner-color-picker">
+                          <input type="color" value={companyBannerColor} onChange={(event) => setCompanyBannerColor(event.target.value)} aria-label="Escolher cor padrão dos banners" />
+                          <input value={companyBannerColor} onChange={(event) => /^#[0-9a-fA-F]{6}$/.test(event.target.value) && setCompanyBannerColor(event.target.value)} aria-label="Código hexadecimal da cor padrão" />
+                          <span className="job-banner-preview" style={{ background: companyBannerColor }} />
+                        </div>
+                      </label>
+                      <label className="field">
+                        <span>Fonte usada nas vagas</span>
+                        <select value={companyFontFamily} onChange={(event) => setCompanyFontFamily(event.target.value)}>
+                          {companyFonts.map((font) => <option key={font.value} value={font.value} style={{ fontFamily: font.value }}>{font.label}</option>)}
+                        </select>
+                        <small style={{ fontFamily: companyFontFamily }}>Prévia: JobKeep — Oportunidades para crescer</small>
+                      </label>
+                    </div>
                   </>
                 )}
                 {error && <div className="form-error">{error}</div>}
@@ -624,6 +746,10 @@ export function ProfilePage() {
                     <Check size={16} /> Salvar alterações
                   </Button>
                 </div>
+                {candidate && <>
+                  <label className="resume-upload"><FileText size={16} /><span>Importar currículo PDF e preencher perfil<input type="file" accept="application/pdf,.pdf" disabled={resumeBusy} onChange={(event) => { void uploadResume(event.target.files?.[0]); event.currentTarget.value = ""; }} /></span></label>
+                  <p className="resume-help">O PDF será enviado ao serviço de IA configurado no JobKeep, que classifica e preenche automaticamente as seções do perfil.</p>
+                </>}
               </form>
             </section>
           ) : candidate ? (
@@ -667,6 +793,7 @@ export function ProfilePage() {
                     <span className="eyebrow">O QUE EU SEI FAZER</span>
                     <h2>Habilidades</h2>
                   </div>
+                  {skills.length > 0 && <Button variant="danger" onClick={() => void clearSection("skills", "habilidades")}><Trash2 size={15} /> Excluir tudo</Button>}
                   <button
                     className="mini-edit"
                     onClick={() =>
@@ -725,6 +852,7 @@ export function ProfilePage() {
                   >
                     <Plus size={15} /> Adicionar
                   </Button>
+                  {((user.experiences?.length ?? 0) > 0 || user.experience) && <Button variant="danger" onClick={() => void clearSection("experiences", "experiências")}><Trash2 size={15} /> Excluir tudo</Button>}
                 </header>
                 {(user.experiences ?? []).map((item) => (
                   <div
@@ -794,6 +922,7 @@ export function ProfilePage() {
                   >
                     <Plus size={15} /> Adicionar
                   </Button>
+                  {((user.educationItems?.length ?? 0) > 0 || user.education) && <Button variant="danger" onClick={() => void clearSection("educationItems", "formações")}><Trash2 size={15} /> Excluir tudo</Button>}
                 </header>
                 {(user.educationItems ?? []).map((item) => (
                   <div
@@ -850,6 +979,8 @@ export function ProfilePage() {
                   </p>
                 )}
               </section>
+              <section className="card detail-card"><header className="card-title"><div><span className="eyebrow">PORTFÓLIO</span><h2>Projetos</h2></div>{(user.projects?.length ?? 0) > 0 && <Button variant="danger" onClick={() => void clearSection("projects", "projetos")}><Trash2 size={15}/> Excluir tudo</Button>}<Button variant="secondary" onClick={() => setProjectEditor("new")}><Plus size={15}/> Adicionar</Button></header>{(user.projects ?? []).map((project) => <div className="timeline-item editable-timeline" key={project.id}><span className="timeline-dot"/><div><h3>{project.title}</h3>{project.technologies.length > 0 && <p>{project.technologies.join(" · ")}</p>}<p>{project.description}</p>{project.url && <a className="text-link" href={project.url} target="_blank" rel="noreferrer">Ver projeto</a>}</div><div className="timeline-actions"><button className="mini-edit" onClick={() => setProjectEditor(project.id)} aria-label="Editar projeto"><Pencil size={14}/></button><button className="mini-edit" onClick={() => void updateUser({ ...currentUser, projects: (currentUser.projects ?? []).filter((item) => item.id !== project.id) }).catch((cause: unknown) => setError(cause instanceof Error ? cause.message : "Falha ao remover projeto."))} aria-label="Remover projeto"><Trash2 size={14}/></button></div></div>)}{!user.projects?.length && <p className="muted-empty">Adicione projetos para apresentar seu portfólio.</p>}</section>
+              <section className="card detail-card"><header className="card-title"><div><span className="eyebrow">CURSOS E CERTIFICAÇÕES</span><h2>Certificações</h2></div>{(user.certifications?.length ?? 0) > 0 && <Button variant="danger" onClick={() => void clearSection("certifications", "certificações")}><Trash2 size={15}/> Excluir tudo</Button>}<Button variant="secondary" onClick={() => setCertificationEditor("new")}><Plus size={15}/> Adicionar</Button></header>{(user.certifications ?? []).map((item, index) => <div className="certification-row" key={`${item}-${index}`}><p>{item}</p><div className="timeline-actions"><button className="mini-edit" onClick={() => setCertificationEditor(index)} aria-label="Editar certificação"><Pencil size={14}/></button><button className="mini-edit" onClick={() => void updateUser({ ...currentUser, certifications: (currentUser.certifications ?? []).filter((_, itemIndex) => itemIndex !== index) }).catch((cause: unknown) => setError(cause instanceof Error ? cause.message : "Falha ao remover certificação."))} aria-label="Remover certificação"><Trash2 size={14}/></button></div></div>)}{!user.certifications?.length && <p className="muted-empty">Adicione cursos e certificações.</p>}</section>
               <section className="card detail-card">
                 <header className="card-title">
                   <div>
@@ -886,23 +1017,23 @@ export function ProfilePage() {
                     Anexe um currículo em PDF de até 1,5 MB.
                   </p>
                 )}
-                <label className="resume-upload">
+                <label className={`resume-upload ${resumeBusy ? "disabled" : ""}`}>
                   <FileText size={16} />
                   <span>
-                    {user.resume
-                      ? "Substituir currículo"
-                      : "Selecionar currículo PDF"}
+                    {resumeBusy ? "Lendo e analisando…" : user.resume ? "Trocar currículo e substituir dados profissionais" : "Selecionar currículo PDF"}
                   </span>
                   <input
                     type="file"
                     accept="application/pdf,.pdf"
+                    disabled={resumeBusy}
                     onChange={(event) =>
-                      void uploadResume(event.target.files?.[0])
+                      { void uploadResume(event.target.files?.[0]); event.currentTarget.value = ""; }
                     }
                   />
                 </label>
+                <p className="resume-help">O PDF será enviado ao serviço de IA configurado no JobKeep, que classifica e preenche automaticamente as seções do perfil.</p>
               </section>
-            </>
+              </>
           ) : (
             <>
               <section className="card detail-card">
@@ -968,8 +1099,7 @@ export function ProfilePage() {
             </>
           )}
         </div>
-      </div>
-      {experienceEditor !== null && (
+      </div>      {experienceEditor !== null && (
         <Modal
           title={
             experienceEditor === "new"
@@ -1027,6 +1157,8 @@ export function ProfilePage() {
           </form>
         </Modal>
       )}
+      {projectEditor !== null && <Modal title={projectEditor === "new" ? "Adicionar projeto" : "Editar projeto"} onClose={() => setProjectEditor(null)}><form className="job-form" onSubmit={saveProject}><label className="field"><span>Nome do projeto</span><input name="title" defaultValue={projectToEdit?.title} required /></label><label className="field"><span>Descrição</span><textarea name="description" rows={4} defaultValue={projectToEdit?.description} /></label><label className="field"><span>Tecnologias, separadas por vírgula</span><input name="technologies" defaultValue={projectToEdit?.technologies.join(", ")} /></label><label className="field"><span>Link do projeto</span><input name="url" type="url" defaultValue={projectToEdit?.url} placeholder="https://github.com/..." /></label><div className="modal-actions"><Button type="button" variant="secondary" onClick={() => setProjectEditor(null)}>Cancelar</Button><Button type="submit">Salvar projeto</Button></div></form></Modal>}
+      {certificationEditor !== null && <Modal title={certificationEditor === "new" ? "Adicionar certificação" : "Editar certificação"} onClose={() => setCertificationEditor(null)}><form className="job-form" onSubmit={saveCertification}><label className="field"><span>Curso ou certificação</span><input name="certification" defaultValue={certificationEditor === "new" ? "" : currentUser.certifications?.[certificationEditor]} required /></label><div className="modal-actions"><Button type="button" variant="secondary" onClick={() => setCertificationEditor(null)}>Cancelar</Button><Button type="submit">Salvar certificação</Button></div></form></Modal>}
       {educationEditor !== null && (
         <Modal
           title={

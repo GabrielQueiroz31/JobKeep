@@ -41,9 +41,16 @@ function JobCard({
   const { data, toggleSaved } = useStore();
   const saved = data.savedJobs.includes(job.id);
   return (
-    <article className="job-card">
+    <article className="job-card" style={{ fontFamily: job.companyFontFamily || undefined }}>
+      {(job.bannerUrl || job.bannerColor) && (
+        <div className="job-card-banner" style={{ background: job.bannerColor || undefined }}>
+          {job.bannerUrl && <img src={job.bannerUrl} alt="" />}
+        </div>
+      )}
       <div className="job-card-top">
-        <span className="company-logo">{job.company.slice(0, 1)}</span>
+        <span className="company-logo">
+          {job.logoUrl ? <img src={job.logoUrl} alt={`${job.company} logo`} /> : job.company.slice(0, 1)}
+        </span>
         <div className="job-heading-copy">
           <h3>
             <Link to={`/opportunities/${job.id}`}>{job.title}</Link>
@@ -156,10 +163,15 @@ export function JobDetailPage() {
       <button className="back-link" onClick={() => navigate(-1)}>
         <ArrowLeft size={16} /> Voltar às oportunidades
       </button>
-      <article className="card job-detail-card">
+      <article className="card job-detail-card" style={{ fontFamily: job.companyFontFamily || undefined }}>
+        {(job.bannerUrl || job.bannerColor) && (
+          <div className="job-detail-banner" style={{ background: job.bannerColor || undefined }}>
+            {job.bannerUrl && <img src={job.bannerUrl} alt="" />}
+          </div>
+        )}
         <div className="job-detail-head">
           <span className="company-logo company-logo-large">
-            {job.company.slice(0, 1)}
+            {job.logoUrl ? <img src={job.logoUrl} alt={`${job.company} logo`} /> : job.company.slice(0, 1)}
           </span>
           <div>
             <span className="eyebrow">{job.company}</span>

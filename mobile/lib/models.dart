@@ -52,6 +52,8 @@ class JobKeepJob {
   String get level => stringValue(data['level']);
   String get description => stringValue(data['description']);
   String get requirements => stringValue(data['requirements']);
+  String get logoUrl => stringValue(data['logoUrl']);
+  String get bannerUrl => stringValue(data['bannerUrl']);
   String get education => stringValue(data['education']);
   int? get salaryMin => intValue(data['salaryMin']);
   int? get salaryMax => intValue(data['salaryMax']);

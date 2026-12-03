@@ -15,6 +15,7 @@ class _JobKeepAppState extends State<JobKeepApp> {
   final ApiClient _api = ApiClient();
   Map<String, dynamic>? _bootstrap;
   bool _loading = true;
+  bool _showProfileOnboarding = false;
 
   @override
   void initState() {
@@ -35,6 +36,16 @@ class _JobKeepAppState extends State<JobKeepApp> {
   Future<void> _loadBootstrap() async {
     final result = await _api.get('/bootstrap');
     if (mounted) setState(() => _bootstrap = result);
+  }
+
+  Future<void> _onAuthenticated(bool newlyRegistered) async {
+    final result = await _api.get('/bootstrap');
+    if (mounted) {
+      setState(() {
+        _bootstrap = result;
+        _showProfileOnboarding = newlyRegistered;
+      });
+    }
   }
 
   Future<void> _logout() async {
@@ -90,10 +101,11 @@ class _JobKeepAppState extends State<JobKeepApp> {
       home: _loading
           ? const Scaffold(body: Center(child: CircularProgressIndicator()))
           : _bootstrap == null
-          ? AuthScreen(api: _api, onAuthenticated: _loadBootstrap)
+          ? AuthScreen(api: _api, onAuthenticated: _onAuthenticated)
           : HomeShell(
               api: _api,
               bootstrap: _bootstrap!,
+              showProfileOnboarding: _showProfileOnboarding,
               onRefresh: _loadBootstrap,
               onLogout: _logout,
             ),

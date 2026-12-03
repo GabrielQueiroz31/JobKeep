@@ -9,7 +9,7 @@ void main() {
   ) async {
     await tester.pumpWidget(
       MaterialApp(
-        home: AuthScreen(api: ApiClient(), onAuthenticated: () async {}),
+        home: AuthScreen(api: ApiClient(), onAuthenticated: (_) async {}),
       ),
     );
 
@@ -27,7 +27,7 @@ void main() {
   ) async {
     await tester.pumpWidget(
       MaterialApp(
-        home: AuthScreen(api: ApiClient(), onAuthenticated: () async {}),
+        home: AuthScreen(api: ApiClient(), onAuthenticated: (_) async {}),
       ),
     );
 

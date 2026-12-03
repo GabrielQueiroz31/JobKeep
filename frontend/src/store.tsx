@@ -1,4 +1,4 @@
-import {
+﻿import {
   createContext,
   useCallback,
   useContext,
@@ -108,6 +108,17 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     return result;
   }, [applyBootstrap]);
 
+  const establishSession = useCallback(async (token: string, returnedUser: User) => {
+    setToken(token);
+    const sessionUser = normalizeUser(returnedUser);
+    setData({ ...emptyStore, users: [sessionUser], session: sessionUser.id });
+    try {
+      await loadSession();
+    } catch {
+      // O perfil bÃ¡sico retornado pela autenticaÃ§Ã£o mantÃ©m a sessÃ£o utilizÃ¡vel.
+    }
+  }, [loadSession]);
+
   const refresh = useCallback(async () => {
     return loadSession();
   }, [loadSession]);
@@ -136,38 +147,30 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       clearNewMatch: () => setNewMatch(null),
       register: async (newUser) => {
         try {
-          const result = await apiRequest<{ token: string }>("/auth/register", {
+          const result = await apiRequest<{ token: string; user: User }>("/auth/register", {
             method: "POST",
             body: JSON.stringify(newUser),
           });
-          setToken(result.token);
-          const session = await loadSession();
-          if (!session.user?.id) {
-            throw new Error("A conta foi autenticada, mas não foi possível carregar o perfil.");
-          }
+          await establishSession(result.token, result.user);
           return null;
         } catch (error) {
           return error instanceof Error
             ? error.message
-            : "Não foi possível criar a conta.";
+            : "NÃƒÂ£o foi possÃƒÂ­vel criar a conta.";
         }
       },
       login: async (email, password) => {
         try {
-          const result = await apiRequest<{ token: string }>("/auth/login", {
+          const result = await apiRequest<{ token: string; user: User }>("/auth/login", {
             method: "POST",
             body: JSON.stringify({ email, password }),
           });
-          setToken(result.token);
-          const session = await loadSession();
-          if (!session.user?.id) {
-            throw new Error("Login realizado, mas não foi possível carregar os dados da conta.");
-          }
+          await establishSession(result.token, result.user);
           return null;
         } catch (error) {
           return error instanceof Error
             ? error.message
-            : "Não foi possível entrar.";
+            : "NÃƒÂ£o foi possÃƒÂ­vel entrar.";
         }
       },
       logout: () => {
@@ -269,7 +272,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         await refresh();
       },
     }),
-    [data, initializing, loadSession, newMatch, refresh, user],
+    [data, establishSession, initializing, loadSession, newMatch, refresh, user],
   );
 
   return (

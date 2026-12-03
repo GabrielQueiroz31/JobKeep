@@ -68,6 +68,8 @@ Copy-Item .env.example .env
 | `JWT_SECRET` | **Sim** | — | Chave aleatória usada para assinar sessões. A API **não inicia** sem ela. |
 | `API_PORT` | Não | `3001` | Porta da API. Se alterar, ajuste também o `proxy` em `frontend/vite.config.ts`. |
 | `WEB_ORIGIN` | Não | `http://localhost:5173` | Origem do frontend permitida pelo CORS. |
+| `GEMINI_API_KEY` | Para importar PDF | -- | Chave privada da API usada no backend para analisar currículos. Nunca coloque esta chave no frontend. |
+| `GEMINI_MODEL` | Não | `gemini-3.5-flash-lite` | Modelo usado na extração do PDF. |
 | `PGSSL` | Não | `false` | Defina como `true` para conectar ao PostgreSQL com SSL. |
 
 * 3 - Preencha `PGPASSWORD` com a senha do PostgreSQL e gere uma chave aleatória para `JWT_SECRET`. No Windows PowerShell, use:
@@ -244,7 +246,7 @@ O sistema deve realizar as seguintes funções principais:
 | ID | Título | Descrição | Prioridade |
 | :--- | :--- | :--- | :--- |
 | **RF05** | Visualização e Edição do Perfil do Candidato | O sistema deve permitir que o candidato visualize e edite o seu perfil (nome, cargo, localização, telefone e resumo profissional), exibindo um indicador de completude do perfil. | Alta |
-| **RF06** | Dados Profissionais do Candidato | O sistema deve permitir cadastrar, editar e remover experiências, habilidades e formações, anexar um currículo em PDF (limitado a 1,5 MB) e informar a pretensão salarial, a modalidade preferida (Remoto, Híbrido, Presencial ou Indiferente) e as áreas de interesse. | Alta |
+| **RF06** | Dados Profissionais do Candidato | O sistema deve permitir cadastrar, editar e remover experiências, habilidades e formações, anexar um currículo em PDF (limitado a 1,5 MB), importar automaticamente dados profissionais de um currículo PDF com análise de IA, além de informar a pretensão salarial, modalidade e áreas de interesse. | Alta |
 | **RF07** | Perfil Empresarial | O sistema deve permitir que a empresa visualize e edite o seu perfil institucional (nome da empresa, setor, porte, site, localização e descrição). | Alta |
 ---
 #### Módulo de Vagas e Recomendação
@@ -1025,6 +1027,7 @@ Todas as rotas têm o prefixo `/api`. As rotas protegidas exigem o cabeçalho `A
 | POST | `/auth/recover` | Público | Redefine a senha (simulação, sem e-mail). | RF04 |
 | GET | `/bootstrap` | Autenticado | Carrega os dados visíveis ao usuário (vagas, interesses, candidaturas, matches, mensagens e notificações). | RN07 |
 | PATCH | `/me` | Autenticado | Atualiza o perfil (inclusive o currículo). | RF05, RF06, RF07 |
+| POST | `/me/resume/analyze` | Candidato autenticado | Analisa um currículo PDF com IA e retorna informações estruturadas para preenchimento automático. Requer `GEMINI_API_KEY` na API. | RF06 |
 | DELETE | `/me` | Autenticado | Exclui a própria conta e os dados relacionados. | RF17 |
 | POST | `/jobs` | Empresa | Cria uma vaga. | RF08 |
 | PUT | `/jobs/:id` | Empresa | Edita uma vaga própria. | RF08 |

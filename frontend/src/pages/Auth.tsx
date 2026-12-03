@@ -1,4 +1,4 @@
-import { useState, type FormEvent, type ReactNode } from "react";
+import { useRef, useState, type FormEvent, type ReactNode } from "react";
 import {
   ArrowLeft,
   ArrowRight,
@@ -254,7 +254,9 @@ export function RegisterPage() {
   });
   const [error, setError] = useState("");
   const [show, setShow] = useState(false);
-  if (user) return <Navigate to="/" replace />;
+  const [creatingAccount, setCreatingAccount] = useState(false);
+  const submissionLock = useRef(false);
+  if (user && !creatingAccount) return <Navigate to="/" replace />;
   async function submit(e: FormEvent) {
     e.preventDefault();
     if (step === 1) {
@@ -267,6 +269,8 @@ export function RegisterPage() {
       return;
     }
     if (!role) return;
+    if (submissionLock.current) return;
+    submissionLock.current = true;
     const base = {
       id: crypto.randomUUID(),
       name: form.name,
@@ -274,16 +278,26 @@ export function RegisterPage() {
       password: form.password,
       role,
     };
-    const issue = await register(
-      role === "company"
-        ? { ...base, companyName: form.companyName || form.name }
-        : base,
-    );
-    if (issue) setError(issue);
-    else
-      go(role === "candidate" ? "/profile" : "/", {
-        state: role === "candidate" ? { onboarding: true } : undefined,
-      });
+    setCreatingAccount(true);
+    setError("");
+    try {
+      const issue = await register(
+        role === "company"
+          ? { ...base, companyName: form.companyName || form.name }
+          : base,
+      );
+      if (issue) {
+        setError(issue);
+        setCreatingAccount(false);
+        submissionLock.current = false;
+      } else {
+        go("/profile", { state: { onboarding: true } });
+      }
+    } catch (requestError) {
+      setError(requestError instanceof Error ? requestError.message : "NÃ£o foi possÃ­vel criar a conta. Tente novamente.");
+      setCreatingAccount(false);
+      submissionLock.current = false;
+    }
   }
   return (
     <AuthShell variant="register">
@@ -413,8 +427,8 @@ export function RegisterPage() {
               >
                 <ArrowLeft size={16} /> Voltar
               </Button>
-              <Button type="submit">
-                Criar conta <ArrowRight size={17} />
+              <Button type="submit" disabled={creatingAccount}>
+                {creatingAccount ? "Criando conta…" : <>Criar conta <ArrowRight size={17} /></>}
               </Button>
             </div>
           </>

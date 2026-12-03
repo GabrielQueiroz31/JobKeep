@@ -18,6 +18,8 @@ CREATE TABLE IF NOT EXISTS users (
   education TEXT,
   experience_items JSONB NOT NULL DEFAULT '[]',
   education_items JSONB NOT NULL DEFAULT '[]',
+  projects JSONB NOT NULL DEFAULT '[]',
+  certifications TEXT[] NOT NULL DEFAULT '{}',
   resume_name TEXT,
   resume_mime_type TEXT,
   resume_size INTEGER,
@@ -26,11 +28,17 @@ CREATE TABLE IF NOT EXISTS users (
   website TEXT,
   industry TEXT,
   company_size TEXT,
+  company_logo_url TEXT,
+  company_banner_color TEXT NOT NULL DEFAULT '#4f46e5',
+  company_font_family TEXT NOT NULL DEFAULT 'Arial, sans-serif',
   active BOOLEAN NOT NULL DEFAULT TRUE,
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
 ALTER TABLE users ADD COLUMN IF NOT EXISTS preferred_areas TEXT[] NOT NULL DEFAULT '{}';
+ALTER TABLE users ADD COLUMN IF NOT EXISTS company_logo_url TEXT;
+ALTER TABLE users ADD COLUMN IF NOT EXISTS company_banner_color TEXT NOT NULL DEFAULT '#4f46e5';
+ALTER TABLE users ADD COLUMN IF NOT EXISTS company_font_family TEXT NOT NULL DEFAULT 'Arial, sans-serif';
 ALTER TABLE users ADD COLUMN IF NOT EXISTS salary_min INTEGER;
 ALTER TABLE users ADD COLUMN IF NOT EXISTS salary_max INTEGER;
 ALTER TABLE users DROP CONSTRAINT IF EXISTS users_salary_range_check;
@@ -40,6 +48,8 @@ ALTER TABLE users ADD CONSTRAINT users_salary_range_check CHECK (
 );
 ALTER TABLE users ADD COLUMN IF NOT EXISTS experience_items JSONB NOT NULL DEFAULT '[]';
 ALTER TABLE users ADD COLUMN IF NOT EXISTS education_items JSONB NOT NULL DEFAULT '[]';
+ALTER TABLE users ADD COLUMN IF NOT EXISTS projects JSONB NOT NULL DEFAULT '[]';
+ALTER TABLE users ADD COLUMN IF NOT EXISTS certifications TEXT[] NOT NULL DEFAULT '{}';
 ALTER TABLE users ADD COLUMN IF NOT EXISTS resume_name TEXT;
 ALTER TABLE users ADD COLUMN IF NOT EXISTS resume_mime_type TEXT;
 ALTER TABLE users ADD COLUMN IF NOT EXISTS resume_size INTEGER;
@@ -64,6 +74,9 @@ CREATE TABLE IF NOT EXISTS jobs (
   experience_years INTEGER,
   description TEXT NOT NULL,
   requirements TEXT NOT NULL,
+  logo_url TEXT,
+  banner_url TEXT,
+  banner_color TEXT NOT NULL DEFAULT '#4f46e5',
   active BOOLEAN NOT NULL DEFAULT TRUE,
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
@@ -79,6 +92,9 @@ ALTER TABLE jobs ADD CONSTRAINT jobs_salary_range_check CHECK (
 ALTER TABLE jobs ADD COLUMN IF NOT EXISTS education TEXT;
 ALTER TABLE jobs ADD COLUMN IF NOT EXISTS experience_years INTEGER;
 ALTER TABLE jobs ADD COLUMN IF NOT EXISTS active BOOLEAN NOT NULL DEFAULT TRUE;
+ALTER TABLE jobs ADD COLUMN IF NOT EXISTS logo_url TEXT;
+ALTER TABLE jobs ADD COLUMN IF NOT EXISTS banner_url TEXT;
+ALTER TABLE jobs ADD COLUMN IF NOT EXISTS banner_color TEXT NOT NULL DEFAULT '#4f46e5';
 
 CREATE TABLE IF NOT EXISTS interests (
   user_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,

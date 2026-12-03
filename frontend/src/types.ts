@@ -49,13 +49,30 @@ export interface User {
   education?: string;
   experiences?: Experience[];
   educationItems?: Education[];
+  projects?: ResumeImportDraft["projects"];
+  certifications?: string[];
   resume?: ResumeAsset | null;
   companyName?: string;
   website?: string;
   industry?: string;
   size?: string;
+  companyLogoUrl?: string;
+  companyBannerColor?: string;
+  companyFontFamily?: string;
   createdAt?: string;
   active?: boolean;
+}
+
+export interface ResumeImportDraft {
+  resume?: ResumeAsset;
+  title: string;
+  location: string;
+  bio: string;
+  skills: string[];
+  experiences: Experience[];
+  educationItems: Education[];
+  projects: { id: string; title: string; description: string; technologies: string[]; url: string }[];
+  certifications: string[];
 }
 
 export interface Job {
@@ -75,6 +92,10 @@ export interface Job {
   experienceYears?: number;
   description: string;
   requirements: string;
+  logoUrl?: string;
+  bannerUrl?: string;
+  bannerColor?: string;
+  companyFontFamily?: string;
   createdAt: string;
   active?: boolean;
 }

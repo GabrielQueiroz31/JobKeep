@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import {
   ArrowRight,
   BriefcaseBusiness,
@@ -99,7 +99,7 @@ export function CompanyHome() {
         <div className="company-welcome-art">
           <span className="cw-orb cw-one" />
           <span className="cw-orb cw-two" />
-          <Users size={55} />
+          {user?.companyLogoUrl ? <img className="company-welcome-logo" src={user.companyLogoUrl} alt="Logo da empresa" /> : <Users size={55} />}
         </div>
       </div>
       <div className="stat-grid">
@@ -192,6 +192,33 @@ export function CompanyJobsPage() {
   );
   const [editing, setEditing] = useState<Job | null | false>(false);
   const [error, setError] = useState("");
+  const [logoPreview, setLogoPreview] = useState(user?.companyLogoUrl ?? "");
+  const [bannerColor, setBannerColor] = useState(user?.companyBannerColor ?? "#4f46e5");
+  const logoInput = useRef<HTMLInputElement>(null);
+  function openJobForm(job: Job | null) {
+    setEditing(job);
+    setLogoPreview(job?.logoUrl ?? user?.companyLogoUrl ?? "");
+    setBannerColor(job?.bannerColor ?? user?.companyBannerColor ?? "#4f46e5");
+    if (logoInput.current) logoInput.current.value = "";
+    setError("");
+  }
+  function readLogo(file?: File) {
+    if (!file) return;
+    if (!/^image\/(png|jpeg|webp)$/.test(file.type)) {
+      setError("Escolha uma imagem PNG, JPG ou WebP.");
+      if (logoInput.current) logoInput.current.value = "";
+      return;
+    }
+    if (file.size > 1024 * 1024) {
+      setError("A logo deve ter no máximo 1 MB.");
+      if (logoInput.current) logoInput.current.value = "";
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = () => { setLogoPreview(String(reader.result ?? "")); setError(""); };
+    reader.onerror = () => setError("Não foi possível ler o arquivo da logo.");
+    reader.readAsDataURL(file);
+  }
   async function save(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
     const f = new FormData(e.currentTarget);
@@ -234,6 +261,9 @@ export function CompanyJobsPage() {
         experienceYears: Number(f.get("experienceYears")) || undefined,
         description: String(f.get("description")),
         requirements: String(f.get("requirements")),
+        logoUrl: logoPreview,
+        bannerUrl: editing ? editing.bannerUrl ?? "" : "",
+        bannerColor,
         createdAt: editing ? editing.createdAt : new Date().toISOString(),
       });
       setEditing(false);
@@ -256,7 +286,7 @@ export function CompanyJobsPage() {
         title="Gerenciar vagas"
         description="Publique e acompanhe as oportunidades da sua empresa."
         action={
-          <Button onClick={() => setEditing(null)}>
+          <Button type="button" onClick={() => openJobForm(null)}>
             <Plus size={17} /> Nova vaga
           </Button>
         }
@@ -284,7 +314,7 @@ export function CompanyJobsPage() {
                 (x) => x.jobId === j.id && x.action === "like",
               ).length
             }
-            onEdit={() => setEditing(j)}
+            onEdit={() => openJobForm(j)}
             onDelete={() => {
               if (window.confirm(`Excluir a vaga “${j.title}”?`))
                 void deleteJob(j.id).catch(() =>
@@ -308,7 +338,7 @@ export function CompanyJobsPage() {
                 ? "Tente buscar outro cargo ou área."
                 : "Crie sua primeira oportunidade para começar a encontrar talentos."}
             </p>
-            <Button onClick={() => setEditing(null)}>
+            <Button type="button" onClick={() => openJobForm(null)}>
               <Plus size={16} /> Publicar vaga
             </Button>
           </div>
@@ -469,6 +499,29 @@ export function CompanyJobsPage() {
                 />
                 <small>Use vírgulas para separar os requisitos.</small>
               </label>
+              <div className="job-branding-fields">
+                <div className="field">
+                  <span>Logo da empresa (opcional)</span>
+                  <div className="job-logo-picker">
+                    {logoPreview ? <img src={logoPreview} alt="Prévia da logo" /> : <span>{user?.companyName?.slice(0, 1) || user?.name.slice(0, 1) || "L"}</span>}
+                    <div>
+                      <Button type="button" variant="secondary" onClick={() => logoInput.current?.click()}>{logoPreview ? "Trocar arquivo" : "Enviar logo"}</Button>
+                      {logoPreview && <Button type="button" variant="secondary" onClick={() => { setLogoPreview(""); if (logoInput.current) logoInput.current.value = ""; }}>Remover</Button>}
+                      <small>PNG, JPG ou WebP. Até 1 MB.</small>
+                    </div>
+                    <input ref={logoInput} type="file" accept="image/png,image/jpeg,image/webp" hidden onChange={(event) => readLogo(event.target.files?.[0])} />
+                  </div>
+                </div>
+                <label className="field">
+                  <span>Cor do banner da vaga</span>
+                  <div className="job-banner-color-picker">
+                    <input type="color" value={bannerColor} onChange={(event) => setBannerColor(event.target.value)} aria-label="Escolher cor do banner" />
+                    <input value={bannerColor} onChange={(event) => /^#[0-9a-fA-F]{6}$/.test(event.target.value) && setBannerColor(event.target.value)} aria-label="Código hexadecimal da cor" />
+                    <span className="job-banner-preview" style={{ background: bannerColor }} />
+                  </div>
+                </label>
+                <small>A logo e a cor padrão do perfil da empresa já vêm selecionadas. Você pode personalizá-las para esta vaga.</small>
+              </div>
               <div className="modal-actions">
                 <Button
                   type="button"

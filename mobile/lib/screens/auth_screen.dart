@@ -10,7 +10,7 @@ class AuthScreen extends StatefulWidget {
   });
 
   final ApiClient api;
-  final Future<void> Function() onAuthenticated;
+  final Future<void> Function(bool newlyRegistered) onAuthenticated;
 
   @override
   State<AuthScreen> createState() => _AuthScreenState();
@@ -56,7 +56,7 @@ class _AuthScreenState extends State<AuthScreen> {
       } else {
         await widget.api.login(_email.text, _password.text);
       }
-      await widget.onAuthenticated();
+      await widget.onAuthenticated(_registering);
     } on ApiException catch (error) {
       await widget.api.clearToken();
       if (mounted) setState(() => _error = error.message);
