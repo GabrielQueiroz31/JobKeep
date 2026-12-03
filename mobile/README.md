@@ -1,17 +1,35 @@
-# jobkeep
+# JobKeep Mobile
 
-A new Flutter project.
+Aplicativo Flutter para candidatos e empresas, conectado à API do JobKeep.
 
-## Getting Started
+## Executar
 
-This project is a starting point for a Flutter application.
+Com a API em execução na porta `3001`, abra um terminal nesta pasta e rode:
 
-A few resources to get you started if this is your first Flutter project:
+```bash
+flutter pub get
+flutter run
+```
 
-- [Learn Flutter](https://docs.flutter.dev/get-started/learn-flutter)
-- [Write your first Flutter app](https://docs.flutter.dev/get-started/codelab)
-- [Flutter learning resources](https://docs.flutter.dev/reference/learning-resources)
+O endereço padrão da API é `http://10.0.2.2:3001/api/`, usado pelo emulador Android padrão. No simulador iOS, informe:
 
-For help getting started with Flutter development, view the
-[online documentation](https://docs.flutter.dev/), which offers tutorials,
-samples, guidance on mobile development, and a full API reference.
+```bash
+flutter run --dart-define=API_BASE_URL=http://127.0.0.1:3001/api/
+```
+
+Para um dispositivo físico, use o endereço IP local do computador onde a API está rodando:
+
+```bash
+flutter run --dart-define=API_BASE_URL=http://SEU_IP_LOCAL:3001/api/
+```
+
+## Descoberta por swipe
+
+Após entrar, abra a aba **Swipe**. Candidatos avaliam vagas ativas; empresas escolhem uma vaga para avaliar candidatos que demonstraram interesse nela. Arraste um card para a direita para curtir ou para a esquerda para passar. Os botões **Curtir** e **Passar** são alternativas acessíveis. O match e a conversa continuam sujeitos às regras da API: interesse mútuo na mesma vaga e compatibilidade mínima de 50%.
+
+## Verificações
+
+```bash
+flutter analyze
+flutter test
+```

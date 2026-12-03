@@ -6,6 +6,7 @@ import {
   ChevronDown,
   Compass,
   FileText,
+  Heart,
   LayoutDashboard,
   LogOut,
   MessageCircle,
@@ -47,6 +48,7 @@ export function AppLayout() {
     user.role === "candidate"
       ? [
           { to: "/", label: "Início", icon: LayoutDashboard, end: true },
+          { to: "/discover", label: "Descobrir", icon: Heart },
           { to: "/opportunities", label: "Explorar vagas", icon: Compass },
           { to: "/applications", label: "Candidaturas", icon: FileText },
           { to: "/matches", label: "Matches e chat", icon: MessageCircle },
@@ -57,6 +59,7 @@ export function AppLayout() {
       : user.role === "company"
         ? [
             { to: "/", label: "Visão geral", icon: LayoutDashboard, end: true },
+            { to: "/discover/candidates", label: "Descobrir talentos", icon: Heart },
             { to: "/jobs", label: "Gerenciar vagas", icon: BriefcaseBusiness },
             { to: "/interested", label: "Candidatos", icon: Users },
             { to: "/matches", label: "Matches e chat", icon: MessageCircle },

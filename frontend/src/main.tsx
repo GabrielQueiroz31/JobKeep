@@ -9,6 +9,7 @@ import {
   JobDetailPage,
   OpportunitiesPage,
 } from "./pages/Candidate";
+import { DiscoverPage } from "./pages/Discover";
 import { CompanyHome, CompanyJobsPage } from "./pages/Company";
 import { ProfilePage } from "./pages/Profile";
 import { AppErrorBoundary } from "./components/AppErrorBoundary";
@@ -57,6 +58,22 @@ function App() {
       >
         <Route path="/" element={<Home />} />
         <Route path="/profile" element={<ProfilePage />} />
+        <Route
+          path="/discover"
+          element={
+            <Protected role="candidate">
+              <DiscoverPage />
+            </Protected>
+          }
+        />
+        <Route
+          path="/discover/candidates"
+          element={
+            <Protected role="company">
+              <DiscoverPage />
+            </Protected>
+          }
+        />
         <Route path="/job/:jobId" element={<JobDetailPage />} />
         <Route path="/settings" element={<SettingsPage />} />
         <Route path="/matches" element={<MatchesPage />} />

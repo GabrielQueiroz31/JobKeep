@@ -162,6 +162,10 @@ Utilize essas informações para entrar no sistema (disponíveis após o `npm ru
 
 > **Roteiro rápido para testar o match:** entre como **Ana (Empresa)**, acesse *Candidatos*, selecione a vaga **UX Researcher Pleno** e demonstre interesse em **Rafael**. Como ele já havia demonstrado interesse na vaga, o match é criado e o chat é liberado para as duas contas. O match entre Mariana e Ana já existe nos dados de demonstração.
 
+### Descoberta por swipe
+
+Candidatos podem abrir **Descobrir** na web ou **Swipe** no app Flutter para avaliar vagas; empresas podem avaliar candidatos que já demonstraram interesse, escolhendo primeiro uma vaga. Arraste os cards para a direita para curtir e para a esquerda para passar; os botões de ação registram as mesmas decisões. Na web, também é possível usar as setas do teclado. Decisões já registradas saem da fila. O servidor ignora reenvios da mesma decisão, sem duplicar candidatura ou notificação. Um match continua dependendo de interesse mútuo e compatibilidade mínima de 50%, e abre uma confirmação com acesso ao chat.
+
 ### Compatibilidade, salário e confirmação de Match
 
 O percentual usa pesos de **35% para habilidades**, **25% para experiência**, **15% para formação**, **15% para salário** e **10% para preferências**. O peso total é 100%; quando um dado do perfil não foi informado, o critério aparece como “N/D” e conta provisoriamente como neutro (50%), com a cobertura do cálculo indicada na tela. Assim, informações ausentes não viram automaticamente reprovação, e um perfil completo que atende aos requisitos pode chegar a 100%.
@@ -1029,10 +1033,10 @@ Todas as rotas têm o prefixo `/api`. As rotas protegidas exigem o cabeçalho `A
 | POST | `/jobs` | Empresa | Cria uma vaga. | RF08 |
 | PUT | `/jobs/:id` | Empresa | Edita uma vaga própria. | RF08 |
 | DELETE | `/jobs/:id` | Empresa | Exclui uma vaga própria. | RF08 |
-| PUT | `/jobs/:id/interest` | Candidato | Registra interesse (`like`) ou recusa (`skip`); cria candidatura e match, se mútuo. | RF10, RF12 |
+| PUT | `/jobs/:id/interest` | Candidato | Registra interesse (`like`) ou recusa (`skip`) idempotentemente; cria candidatura e match, se mútuo. | RF10, RF12 |
 | PUT | `/jobs/:id/saved` | Candidato | Salva a vaga. | RF10 |
 | DELETE | `/jobs/:id/saved` | Candidato | Remove a vaga dos salvos. | RF10 |
-| PUT | `/jobs/:id/company-interest` | Empresa | Registra interesse ou recusa em um candidato; cria match, se mútuo. | RF11, RF12 |
+| PUT | `/jobs/:id/company-interest` | Empresa | Registra interesse ou recusa idempotentemente em candidato interessado; cria match, se mútuo. | RF11, RF12 |
 | GET | `/jobs/:id/interested` | Empresa | Lista os candidatos interessados em uma vaga própria. | RF11 |
 | PATCH | `/applications/:id` | Empresa | Atualiza o status da candidatura. | RF14 |
 | POST | `/matches/:id/messages` | Autenticado | Envia uma mensagem em um match do qual participa. | RF13 |

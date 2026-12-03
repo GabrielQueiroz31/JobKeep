@@ -4,6 +4,7 @@ import '../data/api_client.dart';
 import '../models.dart';
 import '../services/compatibility.dart';
 import 'chat_screen.dart';
+import 'discover_screen.dart';
 import 'notifications_screen.dart';
 
 class HomeShell extends StatefulWidget {
@@ -72,6 +73,22 @@ class _HomeShellState extends State<HomeShell> {
     );
   }
 
+  Future<JobKeepMatch?> _respondToSwipe(
+    String jobId,
+    String? candidateId,
+    String action,
+  ) async {
+    final result = _user.isCompany
+        ? await widget.api.put('/jobs/$jobId/company-interest', {
+            'candidateId': candidateId,
+            'action': action,
+          })
+        : await widget.api.put('/jobs/$jobId/interest', {'action': action});
+    await widget.onRefresh();
+    final match = result['match'];
+    return match is Map ? JobKeepMatch(Map<String, dynamic>.from(match)) : null;
+  }
+
   @override
   Widget build(BuildContext context) {
     final jobs = _list('jobs').map(JobKeepJob.new).toList();
@@ -87,8 +104,20 @@ class _HomeShellState extends State<HomeShell> {
               onDelete: _deleteJob,
               onCandidates: (jobId) => setState(() {
                 _selectedJobId = jobId;
-                _index = 1;
+                _index = 2;
               }),
+            ),
+            SwipeDiscoveryTab(
+              isCompany: true,
+              user: userData,
+              jobs: jobs,
+              users: _list('users'),
+              interests: _list('interests'),
+              companyInterests: _list('companyInterests'),
+              selectedJobId: _selectedJobId,
+              onJobSelected: (id) => setState(() => _selectedJobId = id),
+              onRespond: _respondToSwipe,
+              onChat: _showChat,
             ),
             CompanyCandidatesTab(
               user: _user,
@@ -151,6 +180,18 @@ class _HomeShellState extends State<HomeShell> {
                 }
               }),
             ),
+            SwipeDiscoveryTab(
+              isCompany: false,
+              user: userData,
+              jobs: jobs,
+              users: _list('users'),
+              interests: _list('interests'),
+              companyInterests: _list('companyInterests'),
+              selectedJobId: _selectedJobId,
+              onJobSelected: (id) => setState(() => _selectedJobId = id),
+              onRespond: _respondToSwipe,
+              onChat: _showChat,
+            ),
             SavedJobsTab(
               jobs: jobs.where((job) => savedJobIds.contains(job.id)).toList(),
               savedJobIds: savedJobIds,
@@ -195,6 +236,10 @@ class _HomeShellState extends State<HomeShell> {
               label: 'Vagas',
             ),
             NavigationDestination(
+              icon: Icon(Icons.swipe_outlined),
+              label: 'Swipe',
+            ),
+            NavigationDestination(
               icon: Icon(Icons.people_outline),
               label: 'Candidatos',
             ),
@@ -215,6 +260,10 @@ class _HomeShellState extends State<HomeShell> {
             NavigationDestination(
               icon: Icon(Icons.explore_outlined),
               label: 'Explorar',
+            ),
+            NavigationDestination(
+              icon: Icon(Icons.swipe_outlined),
+              label: 'Swipe',
             ),
             NavigationDestination(
               icon: Icon(Icons.bookmark_border_rounded),

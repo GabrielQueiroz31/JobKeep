@@ -618,11 +618,18 @@ app.put("/api/jobs/:id/interest", auth("candidate"), async (req, res) => {
       await client.query("ROLLBACK");
       return res.status(404).json({ error: "Vaga não encontrada." });
     }
-    await client.query(
+    const decision = await client.query(
       `INSERT INTO interests (user_id, job_id, action) VALUES ($1, $2, $3)
-       ON CONFLICT (user_id, job_id) DO UPDATE SET action = EXCLUDED.action, created_at = NOW()`,
+       ON CONFLICT (user_id, job_id) DO UPDATE
+       SET action = EXCLUDED.action, created_at = NOW()
+       WHERE interests.action IS DISTINCT FROM EXCLUDED.action
+       RETURNING user_id`,
       [req.user.id, req.params.id, action],
     );
+    if (!decision.rowCount) {
+      await client.query("COMMIT");
+      return res.json({ ok: true, match: null });
+    }
     let createdMatch = null;
     if (action === "like") {
       await client.query(
@@ -660,20 +667,33 @@ app.put("/api/jobs/:id/company-interest", auth("company"), async (req, res) => {
   try {
     await client.query("BEGIN");
     const job = await client.query(
-      `SELECT title FROM jobs WHERE id = $1 AND company_id = $2`,
-      [req.params.id, req.user.id],
+      `SELECT j.title FROM jobs j
+       WHERE j.id = $1 AND j.company_id = $2
+         AND EXISTS (
+           SELECT 1 FROM interests i
+           JOIN users c ON c.id = i.user_id
+           WHERE i.job_id = j.id AND i.user_id = $3
+             AND i.action = 'like' AND c.role = 'candidate' AND c.active = TRUE
+         )`,
+      [req.params.id, req.user.id, candidateId],
     );
     if (!job.rowCount) {
       await client.query("ROLLBACK");
-      return res.status(404).json({ error: "Vaga não encontrada." });
+      return res.status(404).json({ error: "Candidato interessado ou vaga não encontrada." });
     }
-    await client.query(
+    const decision = await client.query(
       `INSERT INTO company_interests (company_id, candidate_id, job_id, action)
        VALUES ($1, $2, $3, $4)
        ON CONFLICT (company_id, candidate_id, job_id)
-       DO UPDATE SET action = EXCLUDED.action, created_at = NOW()`,
+       DO UPDATE SET action = EXCLUDED.action, created_at = NOW()
+       WHERE company_interests.action IS DISTINCT FROM EXCLUDED.action
+       RETURNING candidate_id`,
       [req.user.id, candidateId, req.params.id, action],
     );
+    if (!decision.rowCount) {
+      await client.query("COMMIT");
+      return res.json({ ok: true, match: null });
+    }
     let createdMatch = null;
     if (action === "like") {
       await client.query(

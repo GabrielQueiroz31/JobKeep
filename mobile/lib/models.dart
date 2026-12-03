@@ -31,6 +31,7 @@ class JobKeepUser {
   String get title => stringValue(data['title']);
   String get location => stringValue(data['location']);
   String get bio => stringValue(data['bio']);
+  bool get active => data['active'] != false;
   List<String> get skills => _stringList(data['skills']);
   List<String> get preferredAreas => _stringList(data['preferredAreas']);
   List<JsonMap> get experiences => mapList(data['experiences']);
