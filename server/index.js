@@ -9,7 +9,7 @@ import { seedDemo } from "./seed.js";
 import { calculateCompatibility, MINIMUM_MATCH_SCORE } from "./compatibility.js";
 
 const app = express();
-const port = Number(process.env.API_PORT || 3001);
+const port = Number(process.env.PORT || process.env.API_PORT || 3001);
 const jwtSecret = process.env.JWT_SECRET;
 
 if (!jwtSecret) {
@@ -17,7 +17,20 @@ if (!jwtSecret) {
   process.exit(1);
 }
 
-app.use(cors({ origin: process.env.WEB_ORIGIN || "http://localhost:5173" }));
+const allowedOrigins = new Set(
+  (process.env.WEB_ORIGIN || "http://localhost:5173")
+    .split(",")
+    .map((origin) => origin.trim())
+    .filter(Boolean),
+);
+app.use(
+  cors({
+    origin(origin, callback) {
+      if (!origin || allowedOrigins.has(origin)) return callback(null, true);
+      callback(new Error("Origem nÃ£o permitida pela polÃ­tica CORS."));
+    },
+  }),
+);
 app.use(express.json({ limit: "5mb" }));
 
 const schemaReady = (async () => {
@@ -32,7 +45,7 @@ app.use(async (_req, _res, next) => {
     await schemaReady;
     next();
   } catch {
-    _res.status(503).json({ error: "Banco de dados indisponível durante a atualização do JobKeep." });
+    _res.status(503).json({ error: "Banco de dados indisponÃ­vel durante a atualizaÃ§Ã£o do JobKeep." });
   }
 });
 
@@ -63,26 +76,26 @@ function auth(requiredRole) {
     try {
       const token = req.headers.authorization?.replace(/^Bearer\s+/i, "");
       if (!token)
-        return res.status(401).json({ error: "Faça login para continuar." });
+        return res.status(401).json({ error: "FaÃ§a login para continuar." });
       const payload = jwt.verify(token, jwtSecret);
       const result = await pool.query(
         `SELECT ${userColumns} FROM users WHERE id = $1`,
         [payload.sub],
       );
       if (!result.rowCount)
-        return res.status(401).json({ error: "Sessão inválida." });
+        return res.status(401).json({ error: "SessÃ£o invÃ¡lida." });
       req.user = result.rows[0];
       if (!req.user.active) {
-        return res.status(403).json({ error: "Esta conta está desativada." });
+        return res.status(403).json({ error: "Esta conta estÃ¡ desativada." });
       }
       if (requiredRole && req.user.role !== requiredRole) {
         return res
           .status(403)
-          .json({ error: "Você não tem permissão para esta ação." });
+          .json({ error: "VocÃª nÃ£o tem permissÃ£o para esta aÃ§Ã£o." });
       }
       next();
     } catch {
-      return res.status(401).json({ error: "Sessão inválida ou expirada." });
+      return res.status(401).json({ error: "SessÃ£o invÃ¡lida ou expirada." });
     }
   };
 }
@@ -95,16 +108,16 @@ function safeError(error, res) {
   ) {
     return res.status(503).json({
       error:
-        "A API não conseguiu acessar o PostgreSQL. Confira PGPASSWORD no .env e reinicie o servidor da API.",
+        "A API nÃ£o conseguiu acessar o PostgreSQL. Confira PGPASSWORD no .env e reinicie o servidor da API.",
     });
   }
   if (error.code === "23505") {
-    return res.status(409).json({ error: "Este e-mail já possui uma conta." });
+    return res.status(409).json({ error: "Este e-mail jÃ¡ possui uma conta." });
   }
   if (error.code === "23503") {
     return res
       .status(404)
-      .json({ error: "O registro solicitado não foi encontrado." });
+      .json({ error: "O registro solicitado nÃ£o foi encontrado." });
   }
   console.error(error);
   return res
@@ -121,7 +134,7 @@ app.get("/api/health", async (_req, res) => {
       status: "error",
       database: "disconnected",
       error:
-        "Não foi possível conectar. Confira as configurações PostgreSQL no .env.",
+        "NÃ£o foi possÃ­vel conectar. Confira as configuraÃ§Ãµes PostgreSQL no .env.",
     });
   }
 });
@@ -176,7 +189,7 @@ app.post("/api/auth/login", async (req, res) => {
       return res.status(401).json({ error: "E-mail ou senha incorretos." });
     }
     if (!row.active) {
-      return res.status(403).json({ error: "Esta conta está desativada." });
+      return res.status(403).json({ error: "Esta conta estÃ¡ desativada." });
     }
     delete row.password_hash;
     res.json({ token: createToken(row), user: row });
@@ -199,7 +212,7 @@ app.post("/api/auth/recover", async (req, res) => {
       [hash, email.trim()],
     );
     res.json({
-      message: "Se a conta existir, a senha de demonstração foi redefinida.",
+      message: "Se a conta existir, a senha de demonstraÃ§Ã£o foi redefinida.",
     });
   } catch (error) {
     safeError(error, res);
@@ -208,8 +221,8 @@ app.post("/api/auth/recover", async (req, res) => {
 
 app.get("/api/bootstrap", auth(), async (req, res) => {
   try {
-    // Reavalia interesses mútuos já existentes para que a redução do limite
-    // de compatibilidade também libere matches criados antes da mudança.
+    // Reavalia interesses mÃºtuos jÃ¡ existentes para que a reduÃ§Ã£o do limite
+    // de compatibilidade tambÃ©m libere matches criados antes da mudanÃ§a.
     const mutualInterests = await pool.query(
       `SELECT DISTINCT i.user_id AS "candidateId", i.job_id AS "jobId"
        FROM interests i
@@ -396,17 +409,17 @@ const companyFontOptions = [
 app.post("/api/me/resume/analyze", auth("candidate"), async (req, res) => {
   const { filename, dataUrl } = req.body ?? {};
   if (typeof filename !== "string" || !filename.toLowerCase().endsWith(".pdf") || typeof dataUrl !== "string" || !/^data:application\/pdf;base64,[A-Za-z0-9+/=]+$/.test(dataUrl)) {
-    return res.status(400).json({ error: "Envie um currículo PDF válido." });
+    return res.status(400).json({ error: "Envie um currÃ­culo PDF vÃ¡lido." });
   }
   const pdfBytes = Buffer.from(dataUrl.slice("data:application/pdf;base64,".length), "base64");
   if (pdfBytes.subarray(0, 5).toString() !== "%PDF-") {
-    return res.status(400).json({ error: "O arquivo enviado não parece ser um PDF válido." });
+    return res.status(400).json({ error: "O arquivo enviado nÃ£o parece ser um PDF vÃ¡lido." });
   }
   if (pdfBytes.length > 1_500_000) {
-    return res.status(413).json({ error: "O currículo deve ter no máximo 1,5 MB." });
+    return res.status(413).json({ error: "O currÃ­culo deve ter no mÃ¡ximo 1,5 MB." });
   }
   if (!process.env.GEMINI_API_KEY) {
-    return res.status(503).json({ error: "A análise automática precisa de GEMINI_API_KEY configurada no .env da API." });
+    return res.status(503).json({ error: "A anÃ¡lise automÃ¡tica precisa de GEMINI_API_KEY configurada no .env da API." });
   }
   const schema = {
     type: "object", additionalProperties: false,
@@ -452,22 +465,22 @@ app.post("/api/me/resume/analyze", auth("candidate"), async (req, res) => {
       const providerStatus = payload?.error?.status ?? "unknown";
       console.error("Gemini resume analysis error:", response.status, providerStatus);
       const message = response.status === 400
-        ? "O Gemini rejeitou o formato da solicitação. Confira GEMINI_MODEL no .env."
+        ? "O Gemini rejeitou o formato da solicitaÃ§Ã£o. Confira GEMINI_MODEL no .env."
         : response.status === 401 || response.status === 403
-          ? "O Gemini recusou a chave ou ela não tem acesso à API. Confira GEMINI_API_KEY no .env."
+          ? "O Gemini recusou a chave ou ela nÃ£o tem acesso Ã  API. Confira GEMINI_API_KEY no .env."
           : response.status === 404
-            ? "O modelo Gemini configurado não foi encontrado. Confira GEMINI_MODEL no .env."
+            ? "O modelo Gemini configurado nÃ£o foi encontrado. Confira GEMINI_MODEL no .env."
             : response.status === 429
               ? "A cota da API Gemini foi atingida. Confira sua cota e forma de pagamento no Google AI Studio."
-              : "O serviço Gemini está indisponível no momento. Tente novamente.";
+              : "O serviÃ§o Gemini estÃ¡ indisponÃ­vel no momento. Tente novamente.";
       return res.status(502).json({ error: message });
     }
     if (payload.status && payload.status !== "completed") {
       console.error("Gemini resume interaction incomplete:", payload.status);
-      return res.status(502).json({ error: "O Gemini não concluiu a análise do PDF. Confira o modelo e tente novamente." });
+      return res.status(502).json({ error: "O Gemini nÃ£o concluiu a anÃ¡lise do PDF. Confira o modelo e tente novamente." });
     }
     const output = payload.steps?.filter((step) => step.type === "model_output").flatMap((step) => step.content ?? []).find((item) => item.type === "text")?.text;
-    if (!output) return res.status(502).json({ error: "A IA retornou uma resposta vazia para o currículo." });
+    if (!output) return res.status(502).json({ error: "A IA retornou uma resposta vazia para o currÃ­culo." });
     const parsed = JSON.parse(output);
     const str = (value, max) => typeof value === "string" ? value.trim().slice(0, max) : "";
     const list = (value, maxItems, maxLength) => Array.isArray(value) ? [...new Set(value.map((entry) => str(entry, maxLength)).filter(Boolean))].slice(0, maxItems) : [];
@@ -481,7 +494,7 @@ app.post("/api/me/resume/analyze", auth("candidate"), async (req, res) => {
     });
   } catch (error) {
     console.error("Gemini resume analysis failed:", error instanceof Error ? error.name : "unknown");
-    res.status(502).json({ error: "Não foi possível conectar ao Gemini. Confira sua conexão e tente novamente." });
+    res.status(502).json({ error: "NÃ£o foi possÃ­vel conectar ao Gemini. Confira sua conexÃ£o e tente novamente." });
   }
 });
 
@@ -502,7 +515,7 @@ app.patch("/api/me", auth(), async (req, res) => {
       (min !== null && max !== null && min > max)
     ) {
       return res.status(400).json({
-        error: "Informe uma faixa salarial válida, com mínimo e máximo não negativos.",
+        error: "Informe uma faixa salarial vÃ¡lida, com mÃ­nimo e mÃ¡ximo nÃ£o negativos.",
       });
     }
   }
@@ -511,14 +524,14 @@ app.patch("/api/me", auth(), async (req, res) => {
     const value = body[key];
     if (value === undefined || value === null || value === "") continue;
     const match = typeof value === "string" && value.match(/^data:image\/(png|jpeg|webp);base64,([A-Za-z0-9+/=]+)$/);
-    if (!match) return res.status(400).json({ error: "Envie uma logo PNG, JPG ou WebP válida." });
-    if (Buffer.from(match[2], "base64").byteLength > 1024 * 1024) return res.status(413).json({ error: "A logo deve ter no máximo 1 MB." });
+    if (!match) return res.status(400).json({ error: "Envie uma logo PNG, JPG ou WebP vÃ¡lida." });
+    if (Buffer.from(match[2], "base64").byteLength > 1024 * 1024) return res.status(413).json({ error: "A logo deve ter no mÃ¡ximo 1 MB." });
   }
   if (body.companyBannerColor !== undefined && !/^#[0-9a-fA-F]{6}$/.test(String(body.companyBannerColor))) {
-    return res.status(400).json({ error: "Escolha uma cor válida para a identidade da empresa." });
+    return res.status(400).json({ error: "Escolha uma cor vÃ¡lida para a identidade da empresa." });
   }
   if (body.companyFontFamily !== undefined && !companyFontOptions.includes(body.companyFontFamily)) {
-    return res.status(400).json({ error: "Escolha uma das fontes disponíveis para a empresa." });
+    return res.status(400).json({ error: "Escolha uma das fontes disponÃ­veis para a empresa." });
   }
   const values = entries.map(([key, value]) => {
     if (key === "experiences" || key === "educationItems") {
@@ -589,22 +602,22 @@ function validateJobBranding(body) {
   const logo = String(body?.logoUrl ?? "").trim();
   if (logo) {
     const match = logo.match(/^data:image\/(png|jpeg|webp);base64,([A-Za-z0-9+/=]+)$/);
-    if (!match) return "A logo deve ser um arquivo PNG, JPG ou WebP válido.";
-    if (Buffer.from(match[2], "base64").byteLength > 1024 * 1024) return "A logo deve ter no máximo 1 MB.";
+    if (!match) return "A logo deve ser um arquivo PNG, JPG ou WebP vÃ¡lido.";
+    if (Buffer.from(match[2], "base64").byteLength > 1024 * 1024) return "A logo deve ter no mÃ¡ximo 1 MB.";
   }
   for (const key of ["bannerUrl"]) {
     const value = String(body?.[key] ?? "").trim();
     if (!value) continue;
-    if (value.length > 2048) return "Os links das imagens devem ter no máximo 2.048 caracteres.";
+    if (value.length > 2048) return "Os links das imagens devem ter no mÃ¡ximo 2.048 caracteres.";
     try {
       const url = new URL(value);
       if (!["http:", "https:"].includes(url.protocol)) throw new Error();
     } catch {
-      return "Informe links públicos válidos (http ou https) para as imagens.";
+      return "Informe links pÃºblicos vÃ¡lidos (http ou https) para as imagens.";
     }
   }
   const color = String(body?.bannerColor ?? "#4f46e5");
-  if (!/^#[0-9a-fA-F]{6}$/.test(color)) return "Escolha uma cor válida para o banner.";
+  if (!/^#[0-9a-fA-F]{6}$/.test(color)) return "Escolha uma cor vÃ¡lida para o banner.";
   return null;
 }
 function validateJob(body) {
@@ -624,13 +637,13 @@ function validateJobSalary(body) {
   const hasMax = body.salaryMax !== undefined && body.salaryMax !== null && body.salaryMax !== "";
   const min = hasMin ? Number(body.salaryMin) : null;
   const max = hasMax ? Number(body.salaryMax) : null;
-  if (hasMin !== hasMax) return "Informe o salário mínimo e o máximo.";
+  if (hasMin !== hasMax) return "Informe o salÃ¡rio mÃ­nimo e o mÃ¡ximo.";
   if (
     (min !== null && (!Number.isInteger(min) || min < 0)) ||
     (max !== null && (!Number.isInteger(max) || max < 0))
-  ) return "Os salários não podem ser negativos e devem ser números inteiros.";
+  ) return "Os salÃ¡rios nÃ£o podem ser negativos e devem ser nÃºmeros inteiros.";
   if (min !== null && max !== null && min > max) {
-    return "O salário mínimo não pode ser maior que o máximo.";
+    return "O salÃ¡rio mÃ­nimo nÃ£o pode ser maior que o mÃ¡ximo.";
   }
   return null;
 }
@@ -697,7 +710,7 @@ app.put("/api/jobs/:id", auth("company"), async (req, res) => {
       [...values, req.params.id, req.user.id],
     );
     if (!result.rowCount)
-      return res.status(404).json({ error: "Vaga não encontrada." });
+      return res.status(404).json({ error: "Vaga nÃ£o encontrada." });
     res.json({
       job: {
         ...result.rows[0],
@@ -725,7 +738,7 @@ app.delete("/api/jobs/:id", auth("company"), async (req, res) => {
       [req.params.id, req.user.id],
     );
     if (!result.rowCount)
-      return res.status(404).json({ error: "Vaga não encontrada." });
+      return res.status(404).json({ error: "Vaga nÃ£o encontrada." });
     res.status(204).end();
   } catch (error) {
     safeError(error, res);
@@ -790,7 +803,7 @@ async function createMatchIfMutual(client, candidateId, jobId) {
     [candidateId, companyId, jobId],
   );
   if (match.rowCount) {
-    const copy = `Você deu match para a vaga ${title}. Já podem conversar!`;
+    const copy = `VocÃª deu match para a vaga ${title}. JÃ¡ podem conversar!`;
     await client.query(
       `INSERT INTO notifications (user_id, title, message, type)
        VALUES ($1, 'Novo match!', $2, 'match'), ($3, 'Novo match!', $2, 'match')`,
@@ -803,7 +816,7 @@ async function createMatchIfMutual(client, candidateId, jobId) {
 app.put("/api/jobs/:id/interest", auth("candidate"), async (req, res) => {
   const { action } = req.body ?? {};
   if (!["like", "skip"].includes(action))
-    return res.status(400).json({ error: "Ação inválida." });
+    return res.status(400).json({ error: "AÃ§Ã£o invÃ¡lida." });
   const client = await pool.connect();
   try {
     await client.query("BEGIN");
@@ -814,7 +827,7 @@ app.put("/api/jobs/:id/interest", auth("candidate"), async (req, res) => {
     );
     if (!job.rowCount) {
       await client.query("ROLLBACK");
-      return res.status(404).json({ error: "Vaga não encontrada." });
+      return res.status(404).json({ error: "Vaga nÃ£o encontrada." });
     }
     await client.query(
       `INSERT INTO interests (user_id, job_id, action) VALUES ($1, $2, $3)
@@ -852,7 +865,7 @@ app.put("/api/jobs/:id/interest", auth("candidate"), async (req, res) => {
 app.put("/api/jobs/:id/company-interest", auth("company"), async (req, res) => {
   const { candidateId, action } = req.body ?? {};
   if (!candidateId || !["like", "skip"].includes(action)) {
-    return res.status(400).json({ error: "Candidato ou ação inválida." });
+    return res.status(400).json({ error: "Candidato ou aÃ§Ã£o invÃ¡lida." });
   }
   const client = await pool.connect();
   try {
@@ -863,7 +876,7 @@ app.put("/api/jobs/:id/company-interest", auth("company"), async (req, res) => {
     );
     if (!job.rowCount) {
       await client.query("ROLLBACK");
-      return res.status(404).json({ error: "Vaga não encontrada." });
+      return res.status(404).json({ error: "Vaga nÃ£o encontrada." });
     }
     const candidate = await client.query(
       "SELECT role, active FROM users WHERE id = $1",
@@ -871,7 +884,7 @@ app.put("/api/jobs/:id/company-interest", auth("company"), async (req, res) => {
     );
     if (!candidate.rowCount || candidate.rows[0].role !== "candidate" || candidate.rows[0].active === false) {
       await client.query("ROLLBACK");
-      return res.status(404).json({ error: "Candidato nÃ£o encontrado." });
+      return res.status(404).json({ error: "Candidato nÃƒÂ£o encontrado." });
     }
     const candidateInterest = await client.query(
       "SELECT 1 FROM interests WHERE user_id = $1 AND job_id = $2 AND action = 'like'",
@@ -879,7 +892,7 @@ app.put("/api/jobs/:id/company-interest", auth("company"), async (req, res) => {
     );
     if (!candidateInterest.rowCount) {
       await client.query("ROLLBACK");
-      return res.status(409).json({ error: "O candidato ainda nÃ£o demonstrou interesse nesta vaga." });
+      return res.status(409).json({ error: "O candidato ainda nÃƒÂ£o demonstrou interesse nesta vaga." });
     }
     await client.query(
       `INSERT INTO company_interests (company_id, candidate_id, job_id, action)
@@ -895,7 +908,7 @@ app.put("/api/jobs/:id/company-interest", auth("company"), async (req, res) => {
          VALUES ($1, 'A empresa se interessou pelo seu perfil', $2, 'job')`,
         [
           candidateId,
-          `A empresa demonstrou interesse em você para ${job.rows[0].title}.`,
+          `A empresa demonstrou interesse em vocÃª para ${job.rows[0].title}.`,
         ],
       );
       createdMatch = await createMatchIfMutual(client, candidateId, req.params.id);
@@ -929,7 +942,7 @@ app.get("/api/jobs/:id/interested", auth("company"), async (req, res) => {
       [req.params.id, req.user.id],
     );
     if (!job.rowCount)
-      return res.status(404).json({ error: "Vaga não encontrada." });
+      return res.status(404).json({ error: "Vaga nÃ£o encontrada." });
     const candidates = await pool.query(
       `SELECT candidate.*, i.action AS "candidateAction",
         i.created_at AS "interestCreatedAt", ci.action AS "companyAction"
@@ -950,14 +963,14 @@ app.get("/api/jobs/:id/interested", auth("company"), async (req, res) => {
 app.patch("/api/applications/:id", auth("company"), async (req, res) => {
   const allowed = [
     "Enviada",
-    "Em análise",
+    "Em anÃ¡lise",
     "Em andamento",
     "Aprovada",
     "Rejeitada",
   ];
   const { status } = req.body ?? {};
   if (!allowed.includes(status))
-    return res.status(400).json({ error: "Status de candidatura inválido." });
+    return res.status(400).json({ error: "Status de candidatura invÃ¡lido." });
   try {
     const result = await pool.query(
       `UPDATE applications a SET status = $1, updated_at = NOW()
@@ -967,7 +980,7 @@ app.patch("/api/applications/:id", auth("company"), async (req, res) => {
       [status, req.params.id, req.user.id],
     );
     if (!result.rowCount)
-      return res.status(404).json({ error: "Candidatura não encontrada." });
+      return res.status(404).json({ error: "Candidatura nÃ£o encontrada." });
     await pool.query(
       `INSERT INTO notifications (user_id, title, message, type)
        VALUES ($1, 'Sua candidatura foi atualizada', $2, 'application')`,
@@ -995,7 +1008,7 @@ app.post("/api/matches/:id/messages", auth(), async (req, res) => {
       [req.params.id, req.user.id],
     );
     if (!match.rowCount)
-      return res.status(404).json({ error: "Conversa não encontrada." });
+      return res.status(404).json({ error: "Conversa nÃ£o encontrada." });
     const created = await pool.query(
       `INSERT INTO messages (match_id, sender_id, content)
        VALUES ($1, $2, $3)
@@ -1010,7 +1023,7 @@ app.post("/api/matches/:id/messages", auth(), async (req, res) => {
     await pool.query(
       `INSERT INTO notifications (user_id, title, message, type)
        VALUES ($1, 'Nova mensagem', $2, 'message')`,
-      [recipient, `Você recebeu uma nova mensagem de ${req.user.name}.`],
+      [recipient, `VocÃª recebeu uma nova mensagem de ${req.user.name}.`],
     );
     res.status(201).json({ message: created.rows[0] });
   } catch (error) {
@@ -1025,7 +1038,7 @@ app.patch("/api/notifications/:id/read", auth(), async (req, res) => {
       [req.params.id, req.user.id],
     );
     if (!result.rowCount)
-      return res.status(404).json({ error: "Notificação não encontrada." });
+      return res.status(404).json({ error: "NotificaÃ§Ã£o nÃ£o encontrada." });
     res.status(204).end();
   } catch (error) {
     safeError(error, res);
@@ -1084,7 +1097,7 @@ app.patch("/api/admin/users/:id/active", auth("admin"), async (req, res) => {
       [Boolean(req.body?.active), req.params.id, req.user.id],
     );
     if (!result.rowCount)
-      return res.status(404).json({ error: "Usuário não encontrado." });
+      return res.status(404).json({ error: "UsuÃ¡rio nÃ£o encontrado." });
     res.json({ user: result.rows[0] });
   } catch (error) {
     safeError(error, res);
@@ -1094,14 +1107,14 @@ app.patch("/api/admin/users/:id/active", auth("admin"), async (req, res) => {
 app.delete("/api/admin/users/:id", auth("admin"), async (req, res) => {
   if (req.params.id === req.user.id)
     return res.status(400).json({
-      error: "A conta administrativa atual não pode ser excluída aqui.",
+      error: "A conta administrativa atual nÃ£o pode ser excluÃ­da aqui.",
     });
   try {
     const result = await pool.query("DELETE FROM users WHERE id = $1", [
       req.params.id,
     ]);
     if (!result.rowCount)
-      return res.status(404).json({ error: "Usuário não encontrado." });
+      return res.status(404).json({ error: "UsuÃ¡rio nÃ£o encontrado." });
     res.status(204).end();
   } catch (error) {
     safeError(error, res);
@@ -1114,7 +1127,7 @@ app.delete("/api/admin/jobs/:id", auth("admin"), async (req, res) => {
       req.params.id,
     ]);
     if (!result.rowCount)
-      return res.status(404).json({ error: "Vaga não encontrada." });
+      return res.status(404).json({ error: "Vaga nÃ£o encontrada." });
     res.status(204).end();
   } catch (error) {
     safeError(error, res);
@@ -1142,6 +1155,10 @@ app.delete("/api/jobs/:id/saved", auth("candidate"), async (req, res) => {
   }
 });
 
-app.listen(port, () => {
-  console.log(`JobKeep API disponível em http://localhost:${port}`);
-});
+if (process.env.VERCEL !== "1") {
+  app.listen(port, "0.0.0.0", () => {
+    console.log(`JobKeep API disponível na porta ${port}`);
+  });
+}
+
+export default app;

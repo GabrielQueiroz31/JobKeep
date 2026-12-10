@@ -1,4 +1,5 @@
 const TOKEN_KEY = "jobkeep-token";
+const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL || "/api").replace(/\/$/, "");
 
 export function getToken() {
   return localStorage.getItem(TOKEN_KEY);
@@ -17,7 +18,7 @@ export async function apiRequest<T>(path: string, options: RequestInit = {}) {
 
   let response: Response;
   try {
-    response = await fetch(`/api${path}`, { ...options, headers });
+    response = await fetch(`${API_BASE_URL}${path}`, { ...options, headers });
   } catch {
     throw new Error("Não foi possível conectar ao JobKeep. Confira se a API está em execução e tente novamente.");
   }

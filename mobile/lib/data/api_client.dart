@@ -3,10 +3,13 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
 import '../models.dart';
 
-const apiBaseUrl = String.fromEnvironment(
+const configuredApiBaseUrl = String.fromEnvironment(
   'API_BASE_URL',
-  defaultValue: 'http://10.0.2.2:3001/api/',
+  defaultValue: 'http://10.0.2.2:3001/api',
 );
+final apiBaseUrl = configuredApiBaseUrl.endsWith('/')
+    ? configuredApiBaseUrl
+    : '$configuredApiBaseUrl/';
 
 class ApiException implements Exception {
   const ApiException(this.message);

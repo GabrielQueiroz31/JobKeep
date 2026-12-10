@@ -7,6 +7,7 @@
     "dev": "vite --config frontend/vite.config.ts frontend",
     "dev:web": "npm run dev",
     "dev:api": "node --watch server/index.js",
+    "start": "node server/index.js",
     "build": "tsc -b frontend/tsconfig.json && vite build --config frontend/vite.config.ts frontend",
     "test": "node --test server/compatibility.test.js",
     "preview": "vite preview --config frontend/vite.config.ts frontend",
