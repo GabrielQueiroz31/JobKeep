@@ -111,3 +111,31 @@ test("o limite de Match é explícito e não substitui o interesse mútuo", () =
   assert.equal(MINIMUM_MATCH_SCORE, 50);
   assert.ok(calculateCompatibility(candidate(), job()).score >= MINIMUM_MATCH_SCORE);
 });
+
+test("weights match the compatibility contract", () => {
+  assert.deepEqual(COMPATIBILITY_WEIGHTS, { skills: 0.35, experience: 0.25, education: 0.15, salary: 0.15, preferences: 0.1 });
+});
+
+test("empty job requirements are treated as fully satisfied", () => {
+  assert.equal(calculateCompatibility(candidate(), job({ requirements: "" })).factors.skills, 100);
+});
+
+test("missing education requirements do not penalize an empty candidate profile", () => {
+  const result = calculateCompatibility(candidate({ education: "", educationItems: [] }), job({ education: "" }));
+  assert.equal(result.factors.education, 100);
+});
+
+test("overlapping experience periods are not double counted", () => {
+  const result = calculateCompatibility(candidate({ experience: "", experiences: [
+    { startDate: "2020-01", endDate: "2022-01" },
+    { startDate: "2021-01", endDate: "2023-01" },
+  ] }), job({ experienceYears: 3 }));
+  assert.equal(result.factors.experience, 100);
+});
+
+test("partial salary overlap is proportional to the offered range", () => {
+  assert.equal(salaryCompatibility(
+    candidate({ salaryMin: 5000, salaryMax: 8000 }),
+    job({ salaryMin: 7000, salaryMax: 10000 }),
+  ).score, 33);
+});

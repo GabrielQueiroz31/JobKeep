@@ -190,8 +190,51 @@ export async function seedDemo({ reset = false } = {}) {
           "Colabore com designers e engenheiros para melhorar fluxos e componentes do aplicativo.",
         requirements: "Figma, Prototipação, Design System",
       },
+      {
+        title: "Desenvolvedor Front-end React", area: "Tecnologia", location: "Remoto — Brasil", mode: "Remoto", level: "Pleno", salary: "R$ 8.000 – R$ 12.000", salaryMin: 8000, salaryMax: 12000, education: "Ciência da Computação ou áreas correlatas", experienceYears: 3,
+        description: "Construa interfaces acessíveis e rápidas para produtos financeiros usados por milhões de pessoas.", requirements: "React, TypeScript, JavaScript, HTML, CSS",
+      },
+      {
+        title: "Analista de Dados", area: "Dados e Analytics", location: "São Paulo, SP", mode: "Híbrido", level: "Pleno", salary: "R$ 7.000 – R$ 10.000", salaryMin: 7000, salaryMax: 10000, education: "Estatística, Matemática ou áreas correlatas", experienceYears: 3,
+        description: "Transforme dados de produto em análises e recomendações para os times de negócio.", requirements: "SQL, Python, Power BI, Estatística",
+      },
+      {
+        title: "Analista Financeiro", area: "Finanças", location: "São Paulo, SP", mode: "Presencial", level: "Júnior", salary: "R$ 4.500 – R$ 6.500", salaryMin: 4500, salaryMax: 6500, education: "Administração, Economia ou Ciências Contábeis", experienceYears: 1,
+        description: "Apoie o planejamento financeiro, o acompanhamento de indicadores e o fechamento mensal.", requirements: "Excel, Análise Financeira, Orçamento",
+      },
+      {
+        title: "Pessoa Analista de Marketing Digital", area: "Marketing", location: "Remoto — Brasil", mode: "Remoto", level: "Pleno", salary: "R$ 5.500 – R$ 8.000", salaryMin: 5500, salaryMax: 8000, education: "Marketing, Comunicação ou áreas correlatas", experienceYears: 3,
+        description: "Planeje campanhas digitais, acompanhe resultados e otimize a aquisição de clientes.", requirements: "SEO, Google Analytics, Mídia Paga, Copywriting",
+      },
+      {
+        title: "Analista de Recursos Humanos", area: "Recursos Humanos", location: "Campinas, SP", mode: "Híbrido", level: "Pleno", salary: "R$ 5.000 – R$ 7.500", salaryMin: 5000, salaryMax: 7500, education: "Psicologia, Gestão de RH ou áreas correlatas", experienceYears: 3,
+        description: "Conduza processos de recrutamento e iniciativas de desenvolvimento de pessoas.", requirements: "Recrutamento, Entrevistas, People Analytics",
+      },
+      {
+        title: "Executivo de Vendas B2B", area: "Vendas", location: "São Paulo, SP", mode: "Híbrido", level: "Sênior", salary: "R$ 7.000 – R$ 11.000", salaryMin: 7000, salaryMax: 11000, education: "Administração ou áreas correlatas", experienceYears: 5,
+        description: "Desenvolva novas contas corporativas e conduza negociações consultivas de ponta a ponta.", requirements: "Vendas B2B, Negociação, CRM, Prospecção",
+      },
+      {
+        title: "Analista de Operações Logísticas", area: "Logística", location: "Santos, SP", mode: "Presencial", level: "Pleno", salary: "R$ 5.000 – R$ 7.000", salaryMin: 5000, salaryMax: 7000, education: "Logística ou Administração", experienceYears: 3,
+        description: "Acompanhe indicadores de transporte e proponha melhorias para a operação logística.", requirements: "Logística, Excel, Gestão de Estoque, Indicadores",
+      },
+      {
+        title: "Advogado(a) Trabalhista", area: "Jurídico", location: "São Paulo, SP", mode: "Híbrido", level: "Pleno", salary: "R$ 8.000 – R$ 12.000", salaryMin: 8000, salaryMax: 12000, education: "Direito e OAB ativa", experienceYears: 3,
+        description: "Atue na consultoria trabalhista e na condução estratégica de processos da empresa.", requirements: "Direito Trabalhista, OAB, Consultoria Jurídica",
+      },
+      {
+        title: "Enfermeiro(a) Assistencial", area: "Saúde", location: "Campinas, SP", mode: "Presencial", level: "Pleno", salary: "R$ 5.000 – R$ 7.000", salaryMin: 5000, salaryMax: 7000, education: "Enfermagem e COREN ativo", experienceYears: 3,
+        description: "Preste assistência integral aos pacientes em colaboração com uma equipe multidisciplinar.", requirements: "Enfermagem, COREN, Atendimento ao Paciente",
+      },
+      {
+        title: "Engenheiro(a) de Produção", area: "Engenharia", location: "São Paulo, SP", mode: "Presencial", level: "Pleno", salary: "R$ 8.000 – R$ 11.000", salaryMin: 8000, salaryMax: 11000, education: "Engenharia de Produção", experienceYears: 3,
+        description: "Otimize processos industriais com foco em qualidade, segurança e eficiência operacional.", requirements: "Lean Manufacturing, Excel, Melhoria Contínua",
+      },
+      {
+        title: "Customer Success Manager", area: "Atendimento e Sucesso do Cliente", location: "Remoto — Brasil", mode: "Remoto", level: "Pleno", salary: "R$ 6.000 – R$ 9.000", salaryMin: 6000, salaryMax: 9000, education: "Administração, Comunicação ou áreas correlatas", experienceYears: 3,
+        description: "Ajude clientes a obter valor contínuo do produto e desenvolva estratégias de retenção.", requirements: "Customer Success, SaaS, CRM, Comunicação",
+      },
     ];
-
     const jobIds = [];
     for (const job of jobs) {
       const existing = await client.query(

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:jobkeep/data/api_client.dart';
 import 'package:jobkeep/screens/auth_screen.dart';
+import 'package:jobkeep/screens/notifications_screen.dart';
 
 void main() {
   testWidgets('a tela de acesso alterna para cadastro de candidato', (
@@ -39,5 +40,22 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Nome da empresa'), findsOneWidget);
+  });
+
+  testWidgets('a tela de notificações apresenta o estado vazio', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: NotificationsScreen(
+          api: ApiClient(),
+          initialNotifications: const [],
+          onChanged: () async {},
+        ),
+      ),
+    );
+
+    expect(find.text('Notificações'), findsOneWidget);
+    expect(find.text('Você está em dia.'), findsOneWidget);
   });
 }

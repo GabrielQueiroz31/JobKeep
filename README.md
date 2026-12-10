@@ -351,18 +351,20 @@ O sistema deve realizar as seguintes funções principais:
 | **RN19** | Chat Restrito ao Match | Somente os dois participantes de um match podem enviar e ler mensagens. Sem match, a conversa não existe ("Conversa não encontrada.") e o front-end informa que o chat só abre após um match. | 
 | **RN20** | Limite de Mensagem | Cada mensagem deve ter de 1 a 2.000 caracteres (após remover espaços nas extremidades). O destinatário é notificado a cada nova mensagem. | 
 | **RN21** | Notificação por Evento | Geram notificações: novo interesse do candidato (para a empresa), interesse da empresa (para o candidato), match (para ambos), atualização de candidatura (para o candidato) e nova mensagem (para o destinatário). Cada usuário só lê e marca como lida as suas próprias notificações. | 
-| **RN22** | Cálculo de Compatibilidade | A pontuação (0 a 100) é a média ponderada de cinco critérios, conforme o detalhamento abaixo. É uma estimativa demonstrativa, calculada no front-end. | 
+| **RN22** | Cálculo de Compatibilidade | A pontuação (0 a 100) é a média ponderada de cinco critérios, conforme o detalhamento abaixo. É uma estimativa demonstrativa exibida nos clientes e recalculada no servidor para validar a criação de match. |
 | **RN23** | Restauração da Demonstração | A restauração remove as contas de demonstração que não sejam de administrador (e-mails `@demo.jobkeep.local`) e as recria com os dados originais. As contas reais são preservadas. | 
 ---
 
 #### Detalhamento do Cálculo de Compatibilidade (RN22)
 | Critério | Peso | Regra de Pontuação |
 | :--- | :--- | :--- |
-| **Habilidades** | 45% | Percentual dos requisitos da vaga (separados por vírgula, ponto e vírgula ou quebra de linha) que correspondem a alguma habilidade do candidato, sem diferenciar maiúsculas de minúsculas e aceitando correspondência parcial. Vaga sem requisitos: 70. |
-| **Experiência** | 20% | Razão entre os anos de experiência do candidato e os exigidos, limitada a 100. O candidato considera o maior valor entre o tempo informado em "experiência" e a duração da maior experiência cadastrada. Os anos exigidos vêm da vaga ou, se ausentes, do nível (Estágio 0, Júnior 1, Pleno 3, Sênior 5, Especialista 7; padrão 2). Exigência igual a 0 resulta em 100. |
-| **Formação** | 10% | Sem formação exigida: 75. Se alguma palavra (com mais de 3 letras) da formação desejada aparece na formação do candidato: 100. Se o candidato tem formação sem correspondência: 35. Sem formação informada: 20. |
-| **Pretensão salarial** | 15% | Sem dados para comparar: 70. Pretensão dentro do teto da vaga: 100 (ou 85 se estiver abaixo do mínimo). Pretensão acima do teto: proporção entre o teto e a pretensão. |
-| **Preferências** | 10% | Composta por 60% de modalidade (indiferente ou vazia: 75; igual à da vaga: 100; diferente: 35) e 40% de área (sem áreas preferidas: 75; área compatível: 100; incompatível: 30). |
+| **Habilidades** | 35% | Percentual dos requisitos da vaga que correspondem a alguma habilidade do candidato, sem diferenciar maiúsculas de minúsculas e aceitando correspondência parcial. Sem requisitos vale 100; habilidades ausentes ficam N/D e contam como neutras (50). |
+| **Experiência** | 25% | Razão entre os anos de experiência e os exigidos, limitada a 100. Considera o maior valor entre os anos informados e a união dos períodos cadastrados, sem contar períodos concomitantes duas vezes. O nível fornece os padrões (Estágio 0, Júnior 1, Pleno 3, Sênior 5, Especialista 7). Dados ausentes ficam N/D (neutro 50). |
+| **Formação** | 15% | Sem requisito vale 100. Uma palavra do requisito com mais de 3 letras encontrada no perfil vale 100; sem correspondência vale 0. Perfil ausente fica N/D (neutro 50). |
+| **Pretensão salarial** | 15% | Oferta dentro da pretensão vale 100; sobreposição parcial é proporcional à faixa oferecida; sem sobreposição vale 0. Dados ausentes ficam N/D (neutro 50). |
+| **Preferências** | 10% | Média da modalidade, área e localização informadas (compatível 100, incompatível 0; localização não se aplica a vagas remotas). Sem dados comparáveis fica N/D (neutro 50). |
+
+Os pesos totalizam 100%. Critérios N/D contam provisoriamente como 50% e a cobertura mostra os pesos apoiados por dados informados. Além do interesse mútuo, o servidor exige compatibilidade de pelo menos 50% para criar um match. As implementações estão em `frontend/src/services/compatibility.ts`, `server/compatibility.js` e `mobile/lib/services/compatibility.dart`.
 
 ---
 
@@ -1041,7 +1043,7 @@ Todas as rotas têm o prefixo `/api`. As rotas protegidas exigem o cabeçalho `A
 | POST | `/matches/:id/messages` | Autenticado | Envia uma mensagem em um match do qual participa. | RF13 |
 | PATCH | `/notifications/:id/read` | Autenticado | Marca uma notificação como lida. | RF16 |
 | POST | `/notifications/read-all` | Autenticado | Marca todas as notificações como lidas. | RF16 |
-| GET | `/admin/overview` | Administrador | Lista todas as contas e vagas. | RF18 |
+| GET | `/admin/overview` | Administrador | Lista todas as contas e vagas e retorna `matchCount` global. | RF18 |
 | PATCH | `/admin/users/:id/active` | Administrador | Ativa ou desativa uma conta (exceto a própria). | RF18, RN06 |
 | DELETE | `/admin/users/:id` | Administrador | Exclui uma conta (exceto a própria). | RF18, RN06 |
 | DELETE | `/admin/jobs/:id` | Administrador | Exclui uma vaga. | RF18 |
@@ -1055,7 +1057,7 @@ Este projeto é um protótipo demonstrativo. Os pontos abaixo devem ser tratados
 * **Sessão no navegador (RNF15):** o token JWT fica no `localStorage` e não há revogação nem renovação (validade de 7 dias). A desativação da conta, porém, é verificada a cada requisição (RN04).
 * **Currículo no banco (RF06):** o PDF é guardado como data URL em uma coluna de texto, e o tipo e o tamanho (1,5 MB) são validados apenas no frontend; a API limita o corpo da requisição a 3 MB. Uma evolução natural é usar armazenamento de arquivos com validação no servidor.
 * **Carga de dados (RNF08):** após cada ação o frontend recarrega todos os dados do usuário via `/bootstrap`, o que inclui os currículos disponíveis. Isso é adequado para a demonstração, mas deve ser otimizado (paginação e carregamento sob demanda) para um volume maior.
-* **Painel administrativo (RF18):** o total de matches exibido para o Administrador considera apenas os matches em que ele próprio participa (sempre zero). O campo `jobs.active` existe no banco, mas ainda não há controle para ativar ou desativar vagas na interface.
+* **Painel administrativo (RF18):** exibe a contagem global de matches e permite gerenciar contas e excluir vagas. Ainda não há controle para ativar/desativar vagas.
 * **Qualidade e operação (RNF03, RNF12):** há testes iniciais de compatibilidade da API e testes Flutter, mas ainda falta ampliar a cobertura dos fluxos completos. Também não há limitação de requisições (rate limiting) nem backup automatizado do PostgreSQL. Várias dependências usam a versão `latest` no `package.json` (o `package-lock.json` fixa as versões instaladas).
 * **Ambiente (RNF06):** a API e o frontend usam HTTP em desenvolvimento; em produção é necessário HTTPS, além de variáveis de ambiente seguras e um `JWT_SECRET` forte.
-* **Evolução do mobile (RNF04):** o app cobre acesso, vagas, interesses, perfis básicos, candidaturas, matches e chat; notificações e administração ainda podem ser adicionadas. Envio real de e-mails e entidades normalizadas previstas no modelo conceitual também permanecem pendentes.
+* **Evolução do mobile (RNF04):** o app inclui acesso, vagas, interesses e recusas, perfis, candidaturas, matches, chat, notificações consultadas na API, exportação de perfil e administração. As notificações não são push; envio real de e-mails e entidades normalizadas permanecem pendentes.

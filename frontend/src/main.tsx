@@ -8,6 +8,7 @@ import {
   CandidateHome,
   JobDetailPage,
   OpportunitiesPage,
+  SavedJobsPage,
 } from "./pages/Candidate";
 import { CompanyHome, CompanyJobsPage } from "./pages/Company";
 import { ProfilePage } from "./pages/Profile";
@@ -86,6 +87,7 @@ function App() {
             </Protected>
           }
         />
+        <Route path="/saved" element={<Protected role="candidate"><SavedJobsPage /></Protected>} />
         <Route
           path="/jobs"
           element={

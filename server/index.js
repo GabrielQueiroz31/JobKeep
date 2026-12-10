@@ -233,7 +233,7 @@ app.get("/api/bootstrap", auth(), async (req, res) => {
         j.salary_confidential AS "salaryConfidential",
         j.education, j.experience_years AS "experienceYears",
         j.active, j.description, j.requirements,
-        COALESCE(j.logo_url, u.company_logo_url) AS "logoUrl", j.banner_url AS "bannerUrl",
+        COALESCE(NULLIF(BTRIM(j.logo_url), ''), NULLIF(BTRIM(u.company_logo_url), '')) AS "logoUrl", j.banner_url AS "bannerUrl",
         COALESCE(u.company_banner_color, to_jsonb(j)->>'banner_color', '#4f46e5') AS "bannerColor",
         u.company_font_family AS "companyFontFamily",
         j.created_at AS "createdAt"
@@ -289,6 +289,11 @@ app.get("/api/bootstrap", auth(), async (req, res) => {
        WHERE user_id = $1 ORDER BY created_at DESC LIMIT 100`,
       [req.user.id],
     );
+    let matchCount = matches.rowCount;
+    if (req.user.role === "admin") {
+      const totalMatches = await pool.query("SELECT COUNT(*)::int AS count FROM matches");
+      matchCount = totalMatches.rows[0].count;
+    }
     let visibleUsers = [req.user];
     if (req.user.role === "company") {
       const candidates = await pool.query(
@@ -297,7 +302,7 @@ app.get("/api/bootstrap", auth(), async (req, res) => {
           u.salary_max AS "salaryMax", u.work_mode AS "workMode",
           u.preferred_areas AS "preferredAreas", u.bio, u.skills,
           u.experience, u.education, u.experience_items AS experiences,
-          u.education_items AS "educationItems", u.projects, u.certifications, u.projects, u.certifications,
+          u.education_items AS "educationItems", u.projects, u.certifications,
           CASE WHEN u.resume_name IS NULL THEN NULL ELSE jsonb_build_object(
             'name', u.resume_name, 'mimeType', u.resume_mime_type,
             'size', u.resume_size, 'dataUrl', u.resume_data_url
@@ -318,7 +323,7 @@ app.get("/api/bootstrap", auth(), async (req, res) => {
           u.salary_max AS "salaryMax", u.work_mode AS "workMode",
           u.preferred_areas AS "preferredAreas", u.bio, u.skills,
           u.experience, u.education, u.experience_items AS experiences,
-          u.education_items AS "educationItems", u.projects, u.certifications, u.projects, u.certifications, u.company_name AS "companyName",
+          u.education_items AS "educationItems", u.projects, u.certifications, u.company_name AS "companyName",
           u.website, u.industry, u.company_size AS "size", u.active,
           u.created_at AS "createdAt"
          FROM users u JOIN jobs j ON j.company_id = u.id
@@ -341,6 +346,7 @@ app.get("/api/bootstrap", auth(), async (req, res) => {
       companyInterests: companyInterests.rows,
       applications: applications.rows,
       matches: matches.rows,
+      matchCount,
       messages: messages.rows,
       notifications: notifications.rows,
       users: visibleUsers,
@@ -859,6 +865,22 @@ app.put("/api/jobs/:id/company-interest", auth("company"), async (req, res) => {
       await client.query("ROLLBACK");
       return res.status(404).json({ error: "Vaga não encontrada." });
     }
+    const candidate = await client.query(
+      "SELECT role, active FROM users WHERE id = $1",
+      [candidateId],
+    );
+    if (!candidate.rowCount || candidate.rows[0].role !== "candidate" || candidate.rows[0].active === false) {
+      await client.query("ROLLBACK");
+      return res.status(404).json({ error: "Candidato nÃ£o encontrado." });
+    }
+    const candidateInterest = await client.query(
+      "SELECT 1 FROM interests WHERE user_id = $1 AND job_id = $2 AND action = 'like'",
+      [candidateId, req.params.id],
+    );
+    if (!candidateInterest.rowCount) {
+      await client.query("ROLLBACK");
+      return res.status(409).json({ error: "O candidato ainda nÃ£o demonstrou interesse nesta vaga." });
+    }
     await client.query(
       `INSERT INTO company_interests (company_id, candidate_id, job_id, action)
        VALUES ($1, $2, $3, $4)
@@ -1033,21 +1055,22 @@ app.delete("/api/me", auth(), async (req, res) => {
 
 app.get("/api/admin/overview", auth("admin"), async (_req, res) => {
   try {
-    const [users, jobs] = await Promise.all([
+    const [users, jobs, matches] = await Promise.all([
       pool.query(`SELECT ${userColumns} FROM users ORDER BY created_at DESC`),
       pool.query(
         `SELECT j.id, j.company_id AS "companyId", COALESCE(u.company_name, u.name) AS company,
           j.title, j.area, j.location, j.mode, j.level, j.salary, j.salary_min AS "salaryMin",
           j.salary_max AS "salaryMax", j.education, j.experience_years AS "experienceYears",
           j.description, j.requirements, j.active,
-          COALESCE(j.logo_url, u.company_logo_url) AS "logoUrl", j.banner_url AS "bannerUrl",
+          COALESCE(NULLIF(BTRIM(j.logo_url), ''), NULLIF(BTRIM(u.company_logo_url), '')) AS "logoUrl", j.banner_url AS "bannerUrl",
           COALESCE(u.company_banner_color, to_jsonb(j)->>'banner_color', '#4f46e5') AS "bannerColor",
           u.company_font_family AS "companyFontFamily",
           j.created_at AS "createdAt"
          FROM jobs j JOIN users u ON u.id = j.company_id ORDER BY j.created_at DESC`,
       ),
+      pool.query("SELECT COUNT(*)::int AS count FROM matches"),
     ]);
-    res.json({ users: users.rows, jobs: jobs.rows });
+    res.json({ users: users.rows, jobs: jobs.rows, matchCount: matches.rows[0].count });
   } catch (error) {
     safeError(error, res);
   }

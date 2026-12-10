@@ -41,7 +41,7 @@ export function ApplicationsPage() {
       <PageHeading
         eyebrow="SUA JORNADA"
         title="Minhas candidaturas"
-        description="Acompanhe as oportunidades em que você demonstrou interesse."
+        description="Acompanhe as oportunidades em que vocÃƒÂª demonstrou interesse."
       />
       <div className="application-list">
         {applications.map((application) => {
@@ -55,7 +55,7 @@ export function ApplicationsPage() {
               <div className="application-copy">
                 <h2>{job.title}</h2>
                 <p>
-                  {job.company} · {job.location}
+                  {job.company} Ã‚Â· {job.location}
                 </p>
                 <small>
                   Atualizada em{" "}
@@ -73,8 +73,8 @@ export function ApplicationsPage() {
             <span>
               <FileText size={22} />
             </span>
-            <h3>Você ainda não se candidatou</h3>
-            <p>Quando demonstrar interesse em uma vaga, ela aparecerá aqui.</p>
+            <h3>VocÃƒÂª ainda nÃƒÂ£o se candidatou</h3>
+            <p>Quando demonstrar interesse em uma vaga, ela aparecerÃƒÂ¡ aqui.</p>
             <Button onClick={() => navigate("/opportunities")}>
               Explorar vagas <ArrowRight size={16} />
             </Button>
@@ -119,7 +119,7 @@ export function InterestedCandidatesPage() {
       setError(
         requestError instanceof Error
           ? requestError.message
-          : "Não foi possível registrar a resposta.",
+          : "NÃƒÂ£o foi possÃƒÂ­vel registrar a resposta.",
       );
     }
   }
@@ -127,9 +127,9 @@ export function InterestedCandidatesPage() {
   return (
     <>
       <PageHeading
-        eyebrow="SELEÇÃO"
+        eyebrow="SELEÃƒâ€¡ÃƒÆ’O"
         title="Candidatos interessados"
-        description="Conheça as pessoas que demonstraram interesse nas suas vagas."
+        description="ConheÃƒÂ§a as pessoas que demonstraram interesse nas suas vagas."
       />
       <div className="management-toolbar">
         <select
@@ -166,7 +166,7 @@ export function InterestedCandidatesPage() {
                       <p>{candidate.title || "Profissional"}</p>
                       {selectedJob && (
                         <span className="candidate-score-label">
-                          {calculateCompatibility(candidate, selectedJob).score}% compatível com esta vaga
+                          {calculateCompatibility(candidate, selectedJob).score}% compatÃƒÂ­vel com esta vaga
                         </span>
                       )}
                     </div>
@@ -175,6 +175,8 @@ export function InterestedCandidatesPage() {
                         <>
                           <CircleCheck size={14} /> Interesse demonstrado
                         </>
+                      ) : companyInterest?.action === "skip" ? (
+                        "Perfil recusado"
                       ) : (
                         "Novo perfil"
                       )}
@@ -183,19 +185,19 @@ export function InterestedCandidatesPage() {
                   <div className="job-meta">
                     <span>
                       <MapPin size={14} />
-                      {candidate.location || "Local não informado"}
+                      {candidate.location || "Local nÃƒÂ£o informado"}
                     </span>
                     {candidate.salaryMin != null && candidate.salaryMax != null && (
-                      <span>Pretensão: {formatBRL(candidate.salaryMin)} – {formatBRL(candidate.salaryMax)}</span>
+                      <span>PretensÃƒÂ£o: {formatBRL(candidate.salaryMin)} Ã¢â‚¬â€œ {formatBRL(candidate.salaryMax)}</span>
                     )}
                     {(candidate.salaryMin == null || candidate.salaryMax == null) && candidate.salary && (
-                      <span>Pretensão: {candidate.salary}</span>
+                      <span>PretensÃƒÂ£o: {candidate.salary}</span>
                     )}
                     {candidate.workMode && <span>{candidate.workMode}</span>}
                   </div>
                   <p className="candidate-bio">
                     {candidate.bio ||
-                      "Este profissional ainda não adicionou um resumo."}
+                      "Este profissional ainda nÃƒÂ£o adicionou um resumo."}
                   </p>
                   <div className="job-tags">
                     {(candidate.skills ?? []).slice(0, 5).map((skill) => (
@@ -259,12 +261,12 @@ export function InterestedCandidatesPage() {
                         {selectedJob &&
                         calculateCompatibility(candidate, selectedJob).score <
                           50
-                          ? `Interesse mútuo registrado, mas a compatibilidade é de ${calculateCompatibility(candidate, selectedJob).score}%. O chat exige pelo menos 50%.`
-                          : "Interesse registrado. Se o match não aparecer, atualize a página para sincronizar a conversa."}
+                          ? `Interesse mÃƒÂºtuo registrado, mas a compatibilidade ÃƒÂ© de ${calculateCompatibility(candidate, selectedJob).score}%. O chat exige pelo menos 50%.`
+                          : "Interesse registrado. Se o match nÃƒÂ£o aparecer, atualize a pÃƒÂ¡gina para sincronizar a conversa."}
                       </span>
                     ) : (
                       <Button onClick={() => void choose(candidate.id, "like")}>
-                        Demonstrar interesse <Check size={15} />
+                        {companyInterest?.action === "skip" ? "Reconsiderar perfil" : "Demonstrar interesse"} <Check size={15} />
                       </Button>
                     )}
                   </div>
@@ -278,7 +280,7 @@ export function InterestedCandidatesPage() {
               <BriefcaseBusiness size={22} />
             </span>
             <h3>Publique uma vaga primeiro</h3>
-            <p>Depois você poderá acompanhar os profissionais interessados.</p>
+            <p>Depois vocÃƒÂª poderÃƒÂ¡ acompanhar os profissionais interessados.</p>
             <Button onClick={() => navigate("/jobs")}>
               Gerenciar vagas <ArrowRight size={15} />
             </Button>
@@ -289,8 +291,8 @@ export function InterestedCandidatesPage() {
             <span>
               <Users size={22} />
             </span>
-            <h3>Ainda não há interessados nesta vaga</h3>
-            <p>As pessoas que demonstrarem interesse aparecerão aqui.</p>
+            <h3>Ainda nÃƒÂ£o hÃƒÂ¡ interessados nesta vaga</h3>
+            <p>As pessoas que demonstrarem interesse aparecerÃƒÂ£o aqui.</p>
           </div>
         )}
       </div>
@@ -301,24 +303,43 @@ export function InterestedCandidatesPage() {
 export function CandidateDetailsPage() {
   const { candidateId } = useParams();
   const location = useLocation();
+  const navigate = useNavigate();
   const { user, data, respondToCandidate } = useStore();
+  const [actionError, setActionError] = useState("");
+  const [savingAction, setSavingAction] = useState(false);
   const candidate = data.users.find((item) => item.id === candidateId);
   const locationState = location.state as { jobId?: string } | null;
   const job = data.jobs.find(
     (item) => item.id === locationState?.jobId && item.companyId === user?.id,
+  ) ?? data.jobs.find((item) =>
+    item.companyId === user?.id && data.interests.some((interest) =>
+      interest.userId === candidateId && interest.jobId === item.id && interest.action === "like",
+    ),
   );
   const compatibility = job && candidate
     ? calculateCompatibility(candidate, job)
     : null;
+  async function respond(action: "like" | "skip") {
+    if (!job || !candidate) return;
+    setActionError("");
+    setSavingAction(true);
+    try {
+      await respondToCandidate(candidate.id, job.id, action);
+    } catch (requestError) {
+      setActionError(requestError instanceof Error ? requestError.message : "NÃƒÆ’Ã‚Â£o foi possÃƒÆ’Ã‚Â­vel registrar a resposta.");
+    } finally {
+      setSavingAction(false);
+    }
+  }
   if (!candidate || candidate.role !== "candidate")
     return (
       <div className="empty-state">
-        <h3>Perfil não encontrado</h3>
+        <h3>Perfil nÃƒÂ£o encontrado</h3>
       </div>
     );
   return (
     <>
-      <button className="back-link" onClick={() => history.back()}>
+      <button className="back-link" onClick={() => navigate("/interested", { state: { jobId: job?.id } })}>
         <ArrowLeft size={16} /> Voltar aos interessados
       </button>
       <div className="profile-layout candidate-profile-layout">
@@ -334,7 +355,7 @@ export function CandidateDetailsPage() {
           <p className="profile-title">{candidate.title || "Profissional"}</p>
           <span className="profile-location">
             <MapPin size={15} />
-            {candidate.location || "Local não informado"}
+            {candidate.location || "Local nÃƒÂ£o informado"}
           </span>
           <span className="profile-email">{candidate.email}</span>
           {candidate.resume?.dataUrl && (
@@ -343,28 +364,27 @@ export function CandidateDetailsPage() {
               href={candidate.resume.dataUrl}
               download={candidate.resume.name}
             >
-              <FileText size={15} /> Baixar currículo
+              <FileText size={15} /> Baixar currÃƒÂ­culo
             </a>
           )}
           {job && (
             <div className="profile-actions">
               <Button
-                onClick={() =>
-                  void respondToCandidate(candidate.id, job.id, "like")
-                }
+                disabled={savingAction}
+                onClick={() => void respond("like")}
               >
                 Tenho interesse <Check size={15} />
               </Button>
               <Button
                 variant="secondary"
-                onClick={() =>
-                  void respondToCandidate(candidate.id, job.id, "skip")
-                }
+                disabled={savingAction}
+                onClick={() => void respond("skip")}
               >
                 Passar
               </Button>
             </div>
           )}
+          {actionError && <div className="form-error">{actionError}</div>}
         </aside>
         <div className="profile-details">
           <section className="card detail-card">
@@ -375,14 +395,14 @@ export function CandidateDetailsPage() {
               </div>
             </header>
             <p className="bio-text">
-              {candidate.bio || "Resumo não informado."}
+              {candidate.bio || "Resumo nÃƒÂ£o informado."}
             </p>
             {compatibility && job && (
               <div className="candidate-compatibility-summary">
-                <b>{compatibility.score}% compatível com {job.title}</b>
+                <b>{compatibility.score}% compatÃƒÂ­vel com {job.title}</b>
                 {compatibility.factors.map((factor) => (
                   <p key={factor.label}>
-                    {factor.label}: {factor.score === null ? "sem dados" : `${factor.score}%`} — {factor.note}
+                    {factor.label}: {factor.score === null ? "sem dados" : `${factor.score}%`} Ã¢â‚¬â€ {factor.note}
                   </p>
                 ))}
                 {!!compatibility.recommendations.length && (
@@ -391,14 +411,14 @@ export function CandidateDetailsPage() {
               </div>
             )}
             <div className="inline-facts">
-              <span>Pretensão: {candidate.salaryMin != null && candidate.salaryMax != null ? `${formatBRL(candidate.salaryMin)} – ${formatBRL(candidate.salaryMax)}` : candidate.salary || "Não informada"}</span>
-              <span>{candidate.workMode || "Modalidade não informada"}</span>
+              <span>PretensÃƒÂ£o: {candidate.salaryMin != null && candidate.salaryMax != null ? `${formatBRL(candidate.salaryMin)} Ã¢â‚¬â€œ ${formatBRL(candidate.salaryMax)}` : candidate.salary || "NÃƒÂ£o informada"}</span>
+              <span>{candidate.workMode || "Modalidade nÃƒÂ£o informada"}</span>
             </div>
           </section>
           <section className="card detail-card">
             <header className="card-title">
               <div>
-                <span className="eyebrow">COMPETÊNCIAS</span>
+                <span className="eyebrow">COMPETÃƒÅ NCIAS</span>
                 <h2>Habilidades</h2>
               </div>
             </header>
@@ -411,8 +431,8 @@ export function CandidateDetailsPage() {
           <section className="card detail-card">
             <header className="card-title">
               <div>
-                <span className="eyebrow">TRAJETÓRIA</span>
-                <h2>Experiências</h2>
+                <span className="eyebrow">TRAJETÃƒâ€œRIA</span>
+                <h2>ExperiÃƒÂªncias</h2>
               </div>
             </header>
             {candidate.experiences?.map((experience) => (
@@ -420,10 +440,10 @@ export function CandidateDetailsPage() {
                 <span className="timeline-dot" />
                 <div>
                   <h3>
-                    {experience.role} · {experience.company}
+                    {experience.role} Ã‚Â· {experience.company}
                   </h3>
                   <p>
-                    {experience.startDate} — {experience.endDate || "atual"}
+                    {experience.startDate} Ã¢â‚¬â€ {experience.endDate || "atual"}
                   </p>
                   <p>{experience.description}</p>
                 </div>
@@ -431,14 +451,14 @@ export function CandidateDetailsPage() {
             ))}
             {candidate.experience && <p>{candidate.experience}</p>}
             {!candidate.experiences?.length && !candidate.experience && (
-              <p className="muted-empty">Nenhuma experiência informada.</p>
+              <p className="muted-empty">Nenhuma experiÃƒÂªncia informada.</p>
             )}
           </section>
           <section className="card detail-card">
             <header className="card-title">
               <div>
-                <span className="eyebrow">FORMAÇÃO</span>
-                <h2>Educação</h2>
+                <span className="eyebrow">FORMAÃƒâ€¡ÃƒÆ’O</span>
+                <h2>EducaÃƒÂ§ÃƒÂ£o</h2>
               </div>
             </header>
             {candidate.educationItems?.map((item) => (
@@ -447,7 +467,7 @@ export function CandidateDetailsPage() {
                 <div>
                   <h3>{item.course}</h3>
                   <p>
-                    {item.institution} · {item.level} · {item.startDate} —{" "}
+                    {item.institution} Ã‚Â· {item.level} Ã‚Â· {item.startDate} Ã¢â‚¬â€{" "}
                     {item.endDate}
                   </p>
                 </div>
@@ -470,9 +490,9 @@ export function MatchesPage() {
   return (
     <>
       <PageHeading
-        eyebrow="CONEXÕES"
+        eyebrow="CONEXÃƒâ€¢ES"
         title="Matches"
-        description="As conversas ficam disponíveis quando candidato e empresa demonstram interesse mútuo."
+        description="As conversas ficam disponÃƒÂ­veis quando candidato e empresa demonstram interesse mÃƒÂºtuo."
       />
       <div className="match-list">
         {matches.map((match) => {
@@ -505,15 +525,15 @@ export function MatchesPage() {
                 </small>
                 {compatibility && (
                   <div className="match-details">
-                    <span>{compatibility.score}% compatível</span>
+                    <span>{compatibility.score}% compatÃƒÂ­vel</span>
                     {job?.salaryConfidential && user?.role === "candidate" ? (
                       <span>Faixa salarial confidencial</span>
                     ) : compatibility.salary.score === null ? (
-                      <span>Faixa salarial não informada</span>
+                      <span>Faixa salarial nÃƒÂ£o informada</span>
                     ) : compatibility.salary.score === 0 ? (
-                      <span>Sem interseção salarial</span>
+                      <span>Sem interseÃƒÂ§ÃƒÂ£o salarial</span>
                     ) : (
-                      <span>Faixa em comum: {formatBRL(compatibility.salary.min)} – {formatBRL(compatibility.salary.max)}</span>
+                      <span>Faixa em comum: {formatBRL(compatibility.salary.min)} Ã¢â‚¬â€œ {formatBRL(compatibility.salary.max)}</span>
                     )}
                   </div>
                 )}
@@ -529,9 +549,9 @@ export function MatchesPage() {
             <span>
               <MessageCircle size={22} />
             </span>
-            <h3>Seus matches aparecerão aqui</h3>
+            <h3>Seus matches aparecerÃƒÂ£o aqui</h3>
             <p>
-              Quando houver interesse dos dois lados, uma conversa será
+              Quando houver interesse dos dois lados, uma conversa serÃƒÂ¡
               liberada.
             </p>
           </div>
@@ -565,15 +585,15 @@ export function ChatPage() {
       setError(
         sendError instanceof Error
           ? sendError.message
-          : "Não foi possível enviar a mensagem.",
+          : "NÃƒÂ£o foi possÃƒÂ­vel enviar a mensagem.",
       );
     }
   }
   if (!match)
     return (
       <div className="empty-state">
-        <h3>Conversa indisponível</h3>
-        <p>O chat só pode ser aberto após um match.</p>
+        <h3>Conversa indisponÃƒÂ­vel</h3>
+        <p>O chat sÃƒÂ³ pode ser aberto apÃƒÂ³s um match.</p>
       </div>
     );
   return (
@@ -590,7 +610,7 @@ export function ChatPage() {
           {(other?.companyName || other?.name || "J").slice(0, 1)}
         </span>
         <div>
-          <b>{other?.companyName || other?.name || "Conexão JobKeep"}</b>
+          <b>{other?.companyName || other?.name || "ConexÃƒÂ£o JobKeep"}</b>
           <small>{job?.title}</small>
         </div>
       </header>
@@ -611,7 +631,7 @@ export function ChatPage() {
         ))}
         {!messages.length && (
           <div className="chat-empty">
-            O match aconteceu. Envie uma mensagem para começar a conversa.
+            O match aconteceu. Envie uma mensagem para comeÃƒÂ§ar a conversa.
           </div>
         )}
       </div>
@@ -634,24 +654,34 @@ export function ChatPage() {
 
 export function NotificationsPage() {
   const { data, markAllNotificationsRead, markNotificationRead } = useStore();
+  const [error, setError] = useState("");
+  async function runNotificationAction(action: () => Promise<void>) {
+    setError("");
+    try {
+      await action();
+    } catch (requestError) {
+      setError(requestError instanceof Error ? requestError.message : "NÃ£o foi possÃ­vel atualizar as notificaÃ§Ãµes.");
+    }
+  }
   const unread = data.notifications.filter((item) => !item.read).length;
   return (
     <>
       <PageHeading
-        eyebrow="ATUALIZAÇÕES"
-        title="Notificações"
+        eyebrow="ATUALIZAÃƒâ€¡Ãƒâ€¢ES"
+        title="NotificaÃƒÂ§ÃƒÂµes"
         description="Acompanhe novidades sobre interesses, matches e candidaturas."
         action={
           unread > 0 ? (
             <Button
               variant="secondary"
-              onClick={() => void markAllNotificationsRead()}
+              onClick={() => void runNotificationAction(markAllNotificationsRead)}
             >
               Marcar todas como lidas
             </Button>
           ) : undefined
         }
       />
+      {error && <div className="form-error page-error">{error}</div>}
       <div className="notification-list">
         {data.notifications.map((item) => (
           <article
@@ -674,7 +704,7 @@ export function NotificationsPage() {
             {!item.read && (
               <button
                 className="text-action"
-                onClick={() => void markNotificationRead(item.id)}
+                onClick={() => void runNotificationAction(() => markNotificationRead(item.id))}
               >
                 Marcar lida
               </button>
@@ -686,8 +716,8 @@ export function NotificationsPage() {
             <span>
               <Bell size={22} />
             </span>
-            <h3>Nenhuma notificação por enquanto</h3>
-            <p>Novidades da sua conta aparecerão aqui.</p>
+            <h3>Nenhuma notificaÃƒÂ§ÃƒÂ£o por enquanto</h3>
+            <p>Novidades da sua conta aparecerÃƒÂ£o aqui.</p>
           </div>
         )}
       </div>
@@ -716,7 +746,7 @@ export function SettingsPage() {
   async function removeAccount() {
     if (
       !window.confirm(
-        "Excluir sua conta e os dados relacionados do JobKeep? Esta ação não pode ser desfeita.",
+        "Excluir sua conta e os dados relacionados do JobKeep? Esta aÃƒÂ§ÃƒÂ£o nÃƒÂ£o pode ser desfeita.",
       )
     )
       return;
@@ -727,7 +757,7 @@ export function SettingsPage() {
       setError(
         deleteError instanceof Error
           ? deleteError.message
-          : "Não foi possível excluir a conta.",
+          : "NÃƒÂ£o foi possÃƒÂ­vel excluir a conta.",
       );
     }
   }
@@ -735,7 +765,7 @@ export function SettingsPage() {
     <>
       <PageHeading
         eyebrow="CONTA"
-        title="Configurações"
+        title="ConfiguraÃƒÂ§ÃƒÂµes"
         description="Gerencie seus dados e a sua conta."
       />
       {error && <div className="form-error page-error">{error}</div>}
@@ -746,7 +776,7 @@ export function SettingsPage() {
           </span>
           <div>
             <h2>Seus dados</h2>
-            <p>Baixe uma cópia das informações básicas do seu perfil.</p>
+            <p>Baixe uma cÃƒÂ³pia das informaÃƒÂ§ÃƒÂµes bÃƒÂ¡sicas do seu perfil.</p>
           </div>
           <Button variant="secondary" onClick={downloadProfile}>
             Exportar perfil <ArrowRight size={15} />
@@ -774,8 +804,8 @@ export function SettingsPage() {
           <div>
             <h2>Dados e privacidade</h2>
             <p>
-              Este é um protótipo. A senha é protegida no banco; use apenas
-              dados de demonstração.
+              Este ÃƒÂ© um protÃƒÂ³tipo. A senha ÃƒÂ© protegida no banco; use apenas
+              dados de demonstraÃƒÂ§ÃƒÂ£o.
             </p>
           </div>
         </section>
@@ -793,10 +823,18 @@ export function AdminPage() {
     restoreDemo,
   } = useStore();
   const [error, setError] = useState("");
+  async function runAdminAction(action: () => Promise<void>) {
+    setError("");
+    try {
+      await action();
+    } catch (requestError) {
+      setError(requestError instanceof Error ? requestError.message : "NÃ£o foi possÃ­vel concluir a aÃ§Ã£o administrativa.");
+    }
+  }
   async function handleRestoreDemo() {
     if (
       !window.confirm(
-        "Restaurar as contas e vagas de demonstração? As alterações feitas nos registros demonstrativos serão apagadas; suas contas reais serão mantidas.",
+        "Restaurar as contas e vagas de demonstraÃƒÂ§ÃƒÂ£o? As alteraÃƒÂ§ÃƒÂµes feitas nos registros demonstrativos serÃƒÂ£o apagadas; suas contas reais serÃƒÂ£o mantidas.",
       )
     )
       return;
@@ -806,19 +844,19 @@ export function AdminPage() {
       setError(
         restoreError instanceof Error
           ? restoreError.message
-          : "Não foi possível restaurar os dados.",
+          : "NÃƒÂ£o foi possÃƒÂ­vel restaurar os dados.",
       );
     }
   }
   return (
     <>
       <PageHeading
-        eyebrow="ADMINISTRAÇÃO"
+        eyebrow="ADMINISTRAÃƒâ€¡ÃƒÆ’O"
         title="Painel administrativo"
-        description="Gerencie usuários e oportunidades cadastrados."
+        description="Gerencie usuÃƒÂ¡rios e oportunidades cadastrados."
         action={
           <Button variant="secondary" onClick={() => void handleRestoreDemo()}>
-            Restaurar demonstração
+            Restaurar demonstraÃƒÂ§ÃƒÂ£o
           </Button>
         }
       />
@@ -829,7 +867,7 @@ export function AdminPage() {
             <Users size={18} />
           </span>
           <div>
-            <small>Usuários</small>
+            <small>UsuÃƒÂ¡rios</small>
             <b>{data.users.length}</b>
           </div>
         </div>
@@ -856,7 +894,7 @@ export function AdminPage() {
         <header className="card-title">
           <div>
             <span className="eyebrow">CONTAS</span>
-            <h2>Usuários</h2>
+            <h2>UsuÃƒÂ¡rios</h2>
           </div>
         </header>
         <div className="admin-table-wrap">
@@ -888,10 +926,10 @@ export function AdminPage() {
                       className="text-action"
                       disabled={person.id === data.session}
                       onClick={() =>
-                        void adminSetUserActive(
+                        void runAdminAction(() => adminSetUserActive(
                           person.id,
                           person.active === false,
-                        )
+                        ))
                       }
                     >
                       {person.active === false ? "Ativar" : "Desativar"}
@@ -903,7 +941,7 @@ export function AdminPage() {
                           if (
                             window.confirm(`Excluir a conta ${person.email}?`)
                           )
-                            void adminDeleteUser(person.id);
+                            void runAdminAction(() => adminDeleteUser(person.id));
                         }}
                       >
                         Excluir
@@ -929,7 +967,7 @@ export function AdminPage() {
               <tr>
                 <th>Vaga</th>
                 <th>Empresa</th>
-                <th>Localização</th>
+                <th>LocalizaÃƒÂ§ÃƒÂ£o</th>
                 <th>Ações</th>
               </tr>
             </thead>
@@ -944,7 +982,7 @@ export function AdminPage() {
                       className="text-action danger-text"
                       onClick={() => {
                         if (window.confirm(`Excluir a vaga ${job.title}?`))
-                          void adminDeleteJob(job.id);
+                          void runAdminAction(() => adminDeleteJob(job.id));
                       }}
                     >
                       Excluir

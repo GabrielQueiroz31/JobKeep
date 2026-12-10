@@ -59,4 +59,32 @@ void main() {
 
     expect(score, 93);
   });
+
+  test(
+    'o app usa os mesmos pesos de compatibilidade previstos no servidor',
+    () {
+      final score = compatibilityScore(
+        {
+          'skills': ['React'],
+          'experience': '2 anos',
+          'education': 'Design',
+          'salaryMin': 4000,
+          'salaryMax': 6000,
+          'workMode': 'Remoto',
+          'preferredAreas': ['Design'],
+        },
+        {
+          'requirements': 'React, TypeScript',
+          'experienceYears': 4,
+          'education': 'Design',
+          'salaryMin': 3000,
+          'salaryMax': 5000,
+          'mode': 'Remoto',
+          'area': 'Design',
+        },
+      );
+
+      expect(score, 63);
+    },
+  );
 }

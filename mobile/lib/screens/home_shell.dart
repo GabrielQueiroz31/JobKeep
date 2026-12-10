@@ -2,12 +2,24 @@ import 'dart:convert';
 
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../data/api_client.dart';
 import '../models.dart';
 import '../services/compatibility.dart';
 import 'chat_screen.dart';
 import 'notifications_screen.dart';
+
+const _companyFontOptions = [
+  'Arial, sans-serif',
+  'Verdana, sans-serif',
+  'Tahoma, sans-serif',
+  '"Segoe UI", sans-serif',
+  'system-ui, sans-serif',
+  'Georgia, serif',
+  '"Times New Roman", serif',
+  '"Courier New", monospace',
+];
 
 class HomeShell extends StatefulWidget {
   const HomeShell({
@@ -66,6 +78,8 @@ class _HomeShellState extends State<HomeShell> {
       await widget.onRefresh();
     } on ApiException catch (error) {
       if (mounted) _message(error.message);
+    } catch (_) {
+      if (mounted) _message('NÃ£o foi possÃ­vel atualizar os dados.');
     }
   }
 
@@ -89,6 +103,7 @@ class _HomeShellState extends State<HomeShell> {
     final savedJobIds = _stringList(widget.bootstrap['savedJobs']).toSet();
     final userData = Map<String, dynamic>.from(widget.bootstrap['user'] as Map);
     final isCompany = _user.isCompany;
+    final isAdmin = _user.role == 'admin';
     final pages = isCompany
         ? [
             CompanyJobsTab(
@@ -111,10 +126,10 @@ class _HomeShellState extends State<HomeShell> {
               matches: _list('matches'),
               selectedJobId: _selectedJobId,
               onJobSelected: (id) => setState(() => _selectedJobId = id),
-              onRespond: (candidateId, jobId) => _run(() async {
+              onRespond: (candidateId, jobId, action) => _run(() async {
                 await widget.api.put('/jobs/$jobId/company-interest', {
                   'candidateId': candidateId,
-                  'action': 'like',
+                  'action': action,
                 });
               }),
               onApplicationStatus: (id, status) => _run(() async {
@@ -142,6 +157,41 @@ class _HomeShellState extends State<HomeShell> {
                 await widget.api.patch('/me', body);
                 await widget.onRefresh();
               },
+            ),
+            SettingsTab(
+              api: widget.api,
+              user: userData,
+              onLogout: widget.onLogout,
+            ),
+          ]
+        : isAdmin
+        ? [
+            AdminTab(
+              users: _list('users'),
+              jobs: jobs,
+              matchCount:
+                  intValue(widget.bootstrap['matchCount']) ??
+                  _list('matches').length,
+              currentUserId: _user.id,
+              onSetActive: (id, active) => _run(() async {
+                await widget.api.patch('/admin/users/$id/active', {
+                  'active': active,
+                });
+              }),
+              onDeleteUser: (id) => _run(() async {
+                await widget.api.delete('/admin/users/$id');
+              }),
+              onDeleteJob: (id) => _run(() async {
+                await widget.api.delete('/admin/jobs/$id');
+              }),
+              onRestoreDemo: () => _run(() async {
+                await widget.api.post('/admin/demo/restore');
+              }),
+            ),
+            SettingsTab(
+              api: widget.api,
+              user: userData,
+              onLogout: widget.onLogout,
             ),
           ]
         : [
@@ -201,6 +251,11 @@ class _HomeShellState extends State<HomeShell> {
                 await widget.onRefresh();
               },
             ),
+            SettingsTab(
+              api: widget.api,
+              user: userData,
+              onLogout: widget.onLogout,
+            ),
           ];
 
     final destinations = isCompany
@@ -225,6 +280,21 @@ class _HomeShellState extends State<HomeShell> {
               icon: Icon(Icons.person_outline),
               label: 'Perfil',
             ),
+            NavigationDestination(
+              icon: Icon(Icons.settings_outlined),
+              label: 'Configurações',
+            ),
+          ]
+        : isAdmin
+        ? const [
+            NavigationDestination(
+              icon: Icon(Icons.admin_panel_settings_outlined),
+              label: 'Admin',
+            ),
+            NavigationDestination(
+              icon: Icon(Icons.settings_outlined),
+              label: 'Configurações',
+            ),
           ]
         : const [
             NavigationDestination(
@@ -246,6 +316,10 @@ class _HomeShellState extends State<HomeShell> {
             NavigationDestination(
               icon: Icon(Icons.person_outline),
               label: 'Perfil',
+            ),
+            NavigationDestination(
+              icon: Icon(Icons.settings_outlined),
+              label: 'Configurações',
             ),
           ];
 
@@ -324,7 +398,13 @@ class _HomeShellState extends State<HomeShell> {
   Future<void> _editJob([JobKeepJob? job]) async {
     final result = await showDialog<JsonMap>(
       context: context,
-      builder: (_) => JobEditorDialog(job: job),
+      builder: (_) => JobEditorDialog(
+        job: job,
+        defaultBannerColor: stringValue(
+          _user.data['companyBannerColor'],
+          '#4f46e5',
+        ),
+      ),
     );
     if (result == null) return;
     await _run(() async {
@@ -381,7 +461,7 @@ class _BrandTitle extends StatelessWidget {
   }
 }
 
-class CandidateJobsTab extends StatelessWidget {
+class CandidateJobsTab extends StatefulWidget {
   const CandidateJobsTab({
     required this.user,
     required this.jobs,
@@ -402,14 +482,117 @@ class CandidateJobsTab extends StatelessWidget {
   final Future<void> Function(String jobId, bool saved) onToggleSaved;
 
   @override
+  State<CandidateJobsTab> createState() => _CandidateJobsTabState();
+}
+
+class _CandidateJobsTabState extends State<CandidateJobsTab> {
+  Offset _dragOffset = Offset.zero;
+  bool _responding = false;
+  bool _isSettling = false;
+  String? _activeJobId;
+  final _search = TextEditingController();
+  String _modeFilter = 'Todas';
+  String _areaFilter = 'Todas';
+  bool _showResponses = false;
+
+  @override
+  void dispose() {
+    _search.dispose();
+    super.dispose();
+  }
+
+  Future<void> _respond(String jobId, String action) async {
+    if (_responding) return;
+    final direction = action == 'like' ? 1.0 : -1.0;
+    final width = MediaQuery.sizeOf(context).width;
+    setState(() {
+      _responding = true;
+      _isSettling = true;
+      _dragOffset = Offset(width * 1.25 * direction, 0);
+    });
+    try {
+      await Future<void>.delayed(const Duration(milliseconds: 220));
+      if (!mounted) return;
+      await widget.onRespond(jobId, action);
+      if (mounted) {
+        setState(() {
+          _activeJobId = jobId;
+          _dragOffset = Offset.zero;
+          _isSettling = false;
+        });
+      }
+    } catch (_) {
+      if (mounted) {
+        setState(() {
+          _dragOffset = Offset.zero;
+          _isSettling = false;
+        });
+      }
+    } finally {
+      if (mounted) setState(() => _responding = false);
+    }
+  }
+
+  void _dragUpdate(DragUpdateDetails details) {
+    if (!_responding) {
+      setState(
+        () => _dragOffset = Offset(_dragOffset.dx + details.delta.dx, 0),
+      );
+    }
+  }
+
+  Future<void> _dragEnd(DragEndDetails details, JobKeepJob job) async {
+    if (_responding) return;
+    const threshold = 90.0;
+    final velocity = details.primaryVelocity ?? 0;
+    if (_dragOffset.dx.abs() >= threshold || velocity.abs() >= 700) {
+      final direction = _dragOffset.dx.abs() >= threshold
+          ? _dragOffset.dx.sign
+          : velocity.sign;
+      await _respond(job.id, direction > 0 ? 'like' : 'skip');
+    } else {
+      setState(() {
+        _isSettling = true;
+        _dragOffset = Offset.zero;
+      });
+      await Future<void>.delayed(const Duration(milliseconds: 180));
+      if (mounted) setState(() => _isSettling = false);
+    }
+  }
+
+  @override
   Widget build(BuildContext context) {
-    final responded = interests
+    final responded = widget.interests
         .map((item) => stringValue(item['jobId']))
         .toSet();
-    final available = jobs.where((job) => !responded.contains(job.id)).toList();
+    final available =
+        widget.jobs
+            .where(
+              (job) =>
+                  (_showResponses
+                      ? responded.contains(job.id)
+                      : !responded.contains(job.id)) &&
+                  job.id != _activeJobId,
+            )
+            .where(
+              (job) =>
+                  _search.text.isEmpty ||
+                  '${job.title} ${job.company} ${job.area} ${job.location}'
+                      .toLowerCase()
+                      .contains(_search.text.toLowerCase()),
+            )
+            .where((job) => _modeFilter == 'Todas' || job.mode == _modeFilter)
+            .where((job) => _areaFilter == 'Todas' || job.area == _areaFilter)
+            .toList()
+          ..sort(
+            (a, b) => compatibilityScore(
+              widget.user,
+              b.data,
+            ).compareTo(compatibilityScore(widget.user, a.data)),
+          );
 
     return RefreshIndicator(
-      onRefresh: onRefresh,
+      onRefresh: widget.onRefresh,
       child: ListView(
         padding: const EdgeInsets.fromLTRB(20, 22, 20, 28),
         children: [
@@ -427,32 +610,312 @@ class CandidateJobsTab extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 20),
-          if (available.isEmpty)
+          TextField(
+            controller: _search,
+            decoration: const InputDecoration(
+              prefixIcon: Icon(Icons.search),
+              hintText: 'Cargo, empresa ou palavra-chave',
+            ),
+            onChanged: (_) => setState(() {}),
+          ),
+          const SizedBox(height: 8),
+          Row(
+            children: [
+              Expanded(
+                child: DropdownButtonFormField<String>(
+                  initialValue: _modeFilter,
+                  decoration: const InputDecoration(labelText: 'Modalidade'),
+                  items: const ['Todas', 'Remoto', 'Híbrido', 'Presencial']
+                      .map((x) => DropdownMenuItem(value: x, child: Text(x)))
+                      .toList(),
+                  onChanged: (x) => setState(() => _modeFilter = x ?? 'Todas'),
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: DropdownButtonFormField<String>(
+                  initialValue: widget.jobs.any((j) => j.area == _areaFilter)
+                      ? _areaFilter
+                      : 'Todas',
+                  decoration: const InputDecoration(labelText: 'Área'),
+                  items:
+                      [
+                            'Todas',
+                            ...widget.jobs
+                                .map((j) => j.area)
+                                .where((x) => x.isNotEmpty)
+                                .toSet(),
+                          ]
+                          .map(
+                            (x) => DropdownMenuItem(
+                              value: x,
+                              child: Text(x, overflow: TextOverflow.ellipsis),
+                            ),
+                          )
+                          .toList(),
+                  onChanged: (x) => setState(() => _areaFilter = x ?? 'Todas'),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          SegmentedButton<bool>(
+            segments: const [
+              ButtonSegment(value: false, label: Text('Explorar')),
+              ButtonSegment(value: true, label: Text('Minhas respostas')),
+            ],
+            selected: {_showResponses},
+            onSelectionChanged: (s) => setState(() {
+              _showResponses = s.first;
+              _activeJobId = null;
+            }),
+          ),
+          const SizedBox(height: 12),
+          if (_showResponses)
+            ...widget.interests
+                .where((i) => responded.contains(stringValue(i['jobId'])))
+                .map((i) {
+                  final j = widget.jobs
+                      .where((x) => x.id == stringValue(i['jobId']))
+                      .firstOrNull;
+                  if (j == null) return const SizedBox.shrink();
+                  return Card(
+                    child: ListTile(
+                      leading: Icon(
+                        stringValue(i['action']) == 'like'
+                            ? Icons.favorite
+                            : Icons.close,
+                        color: stringValue(i['action']) == 'like'
+                            ? Colors.green
+                            : Colors.red,
+                      ),
+                      title: Text(j.title),
+                      subtitle: Text(
+                        '${j.company} · ${stringValue(i['action']) == 'like' ? 'Interesse enviado' : 'Recusada'}',
+                      ),
+                    ),
+                  );
+                })
+          else if (available.isEmpty)
             const _EmptyCard(
               icon: Icons.search_off_rounded,
               title: 'Você viu todas as vagas',
               message: 'Volte mais tarde para conferir novas oportunidades.',
             )
-          else
-            ...available.map((job) {
-              final score = compatibilityScore(user, job.data);
-              return Padding(
-                padding: const EdgeInsets.only(bottom: 14),
-                child: _JobCard(
-                  job: job,
-                  compatibility: score,
-                  saved: savedJobIds.contains(job.id),
-                  onToggleSaved: () =>
-                      onToggleSaved(job.id, savedJobIds.contains(job.id)),
-                  onLike: () => onRespond(job.id, 'like'),
-                  onSkip: () => onRespond(job.id, 'skip'),
+          else ...[
+            Text(
+                'Deslize o cartão para escolher. Sua compatibilidade aparece em cada vaga.',
+                style: TextStyle(
+                  color: Theme.of(context).colorScheme.onSurfaceVariant,
                 ),
-              );
-            }),
+              ),
+              const SizedBox(height: 12),
+              GestureDetector(
+                onHorizontalDragUpdate: _dragUpdate,
+                onHorizontalDragEnd: (details) =>
+                    _dragEnd(details, available.first),
+                child: Stack(
+                  clipBehavior: Clip.none,
+                  children: [
+                    if (available.length > 1)
+                      Transform.translate(
+                        offset: const Offset(0, 12),
+                        child: Transform.scale(
+                          scale: .96,
+                          child: IgnorePointer(
+                            child: _JobCard(
+                              key: ValueKey('next-${available[1].id}'),
+                              job: available[1],
+                              compatibility: compatibilityScore(
+                                widget.user,
+                                available[1].data,
+                              ),
+                              saved: widget.savedJobIds.contains(
+                                available[1].id,
+                              ),
+                              cardStyle: true,
+                              onToggleSaved: () {},
+                              onLike: () {},
+                              onSkip: () {},
+                            ),
+                          ),
+                        ),
+                      ),
+                    AnimatedContainer(
+                      duration: _isSettling
+                          ? const Duration(milliseconds: 220)
+                          : Duration.zero,
+                      curve: Curves.easeOutCubic,
+                      transform: Matrix4.identity()
+                        ..translateByDouble(_dragOffset.dx, 0, 0, 1)
+                        ..rotateZ((_dragOffset.dx / 900).clamp(-.14, .14)),
+                      transformAlignment: Alignment.center,
+                      child: _JobCard(
+                        key: ValueKey(available.first.id),
+                        job: available.first,
+                        compatibility: compatibilityScore(
+                          widget.user,
+                          available.first.data,
+                        ),
+                        saved: widget.savedJobIds.contains(available.first.id),
+                        cardStyle: true,
+                        onToggleSaved: () => widget.onToggleSaved(
+                          available.first.id,
+                          widget.savedJobIds.contains(available.first.id),
+                        ),
+                        onLike: () => _respond(available.first.id, 'like'),
+                        onSkip: () => _respond(available.first.id, 'skip'),
+                      ),
+                    ),
+                    if (_dragOffset.dx.abs() > 8)
+                      Positioned(
+                        top: 28,
+                        left: _dragOffset.dx > 0 ? 22 : null,
+                        right: _dragOffset.dx < 0 ? 22 : null,
+                        child: IgnorePointer(
+                          child: AnimatedOpacity(
+                            duration: const Duration(milliseconds: 70),
+                            opacity: (_dragOffset.dx.abs() / 110).clamp(0, .92),
+                            child: Transform.rotate(
+                              angle: _dragOffset.dx > 0 ? -.16 : .16,
+                              child: Container(
+                                padding: const EdgeInsets.all(9),
+                                decoration: BoxDecoration(
+                                  color: Colors.white.withValues(alpha: .94),
+                                  border: Border.all(
+                                    color: _dragOffset.dx > 0
+                                        ? const Color(0xFF25B77A)
+                                        : const Color(0xFFE84C68),
+                                    width: 3,
+                                  ),
+                                  borderRadius: BorderRadius.circular(14),
+                                  boxShadow: const [
+                                    BoxShadow(
+                                      color: Color(0x22000000),
+                                      blurRadius: 8,
+                                      offset: Offset(0, 3),
+                                    ),
+                                  ],
+                                ),
+                                child: Icon(
+                                  _dragOffset.dx > 0
+                                      ? Icons.favorite_rounded
+                                      : Icons.close_rounded,
+                                  size: 40,
+                                  color: _dragOffset.dx > 0
+                                      ? const Color(0xFF25B77A)
+                                      : const Color(0xFFE84C68),
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 14),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  _SwipeActionButton(
+                    icon: Icons.close_rounded,
+                    color: const Color(0xFFE84C68),
+                    label: 'Recusar',
+                    onPressed: () => _respond(available.first.id, 'skip'),
+                  ),
+                  const SizedBox(width: 22),
+                  _SwipeActionButton(
+                    icon: Icons.star_rounded,
+                    color: const Color(0xFF36A5E8),
+                    label: 'Salvar',
+                    onPressed: () => widget.onToggleSaved(
+                      available.first.id,
+                      widget.savedJobIds.contains(available.first.id),
+                    ),
+                  ),
+                  const SizedBox(width: 22),
+                  _SwipeActionButton(
+                    icon: Icons.favorite_rounded,
+                    color: const Color(0xFF35C98A),
+                    label: 'Interesse',
+                    onPressed: () => _respond(available.first.id, 'like'),
+                  ),
+                ],
+              ),
+              if (available.length > 1)
+                Padding(
+                  padding: const EdgeInsets.only(top: 8),
+                  child: Text(
+                    '${available.length} oportunidades · ordenadas por compatibilidade',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      color: Theme.of(context).colorScheme.onSurfaceVariant,
+                    ),
+                  ),
+                ),
+              TextButton.icon(
+                onPressed: () =>
+                    _showJobDetails(context, widget.user, available.first),
+                icon: const Icon(Icons.info_outline),
+                label: const Text('Ver detalhes e compatibilidade'),
+              ),
+          ],
         ],
       ),
     );
   }
+}
+
+void _showJobDetails(BuildContext context, JsonMap user, JobKeepJob job) {
+  final score = compatibilityScore(user, job.data);
+  showModalBottomSheet<void>(
+    context: context,
+    isScrollControlled: true,
+    builder: (context) => SafeArea(
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(22, 20, 22, 30),
+        child: SingleChildScrollView(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                job.title,
+                style: Theme.of(context).textTheme.headlineSmall?.copyWith(
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+              Text('${job.company} · ${job.area} · ${job.level}'),
+              const SizedBox(height: 12),
+              Text(
+                '$score% compatível',
+                style: const TextStyle(
+                  color: Color(0xFF6036D9),
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+              const SizedBox(height: 12),
+              Text(job.description),
+              const SizedBox(height: 16),
+              Text(
+                'Requisitos e competências',
+                style: Theme.of(context).textTheme.titleMedium,
+              ),
+              Text(
+                job.requirements.isEmpty ? 'Não informados' : job.requirements,
+              ),
+              if (job.education.isNotEmpty) Text('Formação: ${job.education}'),
+              if (stringValue(job.data['experienceYears']).isNotEmpty)
+                Text('Experiência: ${job.data['experienceYears']} anos'),
+              const SizedBox(height: 12),
+              Text('${job.location} · ${job.mode} · ${job.salaryLabel}'),
+            ],
+          ),
+        ),
+      ),
+    ),
+  );
 }
 
 class SavedJobsTab extends StatelessWidget {
@@ -520,141 +983,731 @@ class _JobCard extends StatelessWidget {
     required this.onLike,
     required this.onSkip,
     this.showCompatibility = true,
+    this.cardStyle = false,
+    super.key,
   });
 
   final JobKeepJob job;
   final int compatibility;
   final bool saved;
   final bool showCompatibility;
+  final bool cardStyle;
   final VoidCallback onToggleSaved;
   final VoidCallback onLike;
   final VoidCallback onSkip;
 
   @override
   Widget build(BuildContext context) {
+    final bannerColor = _colorFromHex(job.bannerColor);
     return Card(
+      clipBehavior: Clip.antiAlias,
+      elevation: cardStyle ? 8 : 1,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(cardStyle ? 28 : 16),
+      ),
       child: Padding(
-        padding: const EdgeInsets.all(18),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            if (job.bannerUrl.isNotEmpty) ...[
-              ClipRRect(
-                borderRadius: BorderRadius.circular(12),
-                child: Image.network(
-                  job.bannerUrl,
-                  width: double.infinity,
-                  height: 110,
-                  fit: BoxFit.cover,
-                  errorBuilder: (_, _, _) => const SizedBox.shrink(),
+        padding: EdgeInsets.all(cardStyle ? 12 : 18),
+        child: DefaultTextStyle.merge(
+          style: TextStyle(
+            fontFamily: _fontFamilyFromCss(job.companyFontFamily),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              if (cardStyle) ...[
+                _JobHero(
+                  job: job,
+                  color: bannerColor,
+                  saved: saved,
+                  onToggleSaved: onToggleSaved,
                 ),
-              ),
-              const SizedBox(height: 12),
-            ],
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                _CompanyLogo(name: job.company, imageUrl: job.logoUrl),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        job.title,
+                const SizedBox(height: 16),
+              ] else if (job.bannerUrl.isNotEmpty) ...[
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(12),
+                  child: Image.network(
+                    job.bannerUrl,
+                    width: double.infinity,
+                    height: 110,
+                    fit: BoxFit.cover,
+                    errorBuilder: (_, _, _) => const SizedBox.shrink(),
+                  ),
+                ),
+                const SizedBox(height: 12),
+              ],
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  if (!cardStyle) ...[
+                    _CompanyLogo(name: job.company, imageUrl: job.logoUrl),
+                    const SizedBox(width: 12),
+                  ],
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          job.title,
+                          style: TextStyle(
+                            fontSize: cardStyle ? 23 : 18,
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                        const SizedBox(height: 4),
+                        Text(
+                          job.company,
+                          style: const TextStyle(color: Color(0xFF65738A)),
+                        ),
+                      ],
+                    ),
+                  ),
+                  if (!cardStyle)
+                    IconButton(
+                      tooltip: saved ? 'Remover dos salvos' : 'Salvar vaga',
+                      onPressed: onToggleSaved,
+                      icon: Icon(
+                        saved
+                            ? Icons.bookmark_rounded
+                            : Icons.bookmark_border_rounded,
+                        color: saved ? const Color(0xFF6036D9) : null,
+                      ),
+                    ),
+                  if (showCompatibility && !cardStyle)
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 9,
+                        vertical: 6,
+                      ),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFF1EDFF),
+                        borderRadius: BorderRadius.circular(20),
+                      ),
+                      child: Text(
+                        '$compatibility%',
                         style: const TextStyle(
-                          fontSize: 18,
+                          color: Color(0xFF6036D9),
                           fontWeight: FontWeight.w800,
                         ),
                       ),
-                      const SizedBox(height: 4),
-                      Text(
-                        job.company,
-                        style: const TextStyle(color: Color(0xFF65738A)),
+                    ),
+                ],
+              ),
+              if (showCompatibility && cardStyle) ...[
+                const SizedBox(height: 12),
+                Row(
+                  children: [
+                    Expanded(
+                      child: ClipRRect(
+                        borderRadius: BorderRadius.circular(8),
+                        child: LinearProgressIndicator(
+                          value: compatibility / 100,
+                          minHeight: 7,
+                          backgroundColor: const Color(0xFFE9E8F1),
+                          color: const Color(0xFF6036D9),
+                        ),
                       ),
-                    ],
-                  ),
-                ),
-                IconButton(
-                  tooltip: saved ? 'Remover dos salvos' : 'Salvar vaga',
-                  onPressed: onToggleSaved,
-                  icon: Icon(
-                    saved
-                        ? Icons.bookmark_rounded
-                        : Icons.bookmark_border_rounded,
-                    color: saved ? const Color(0xFF6036D9) : null,
-                  ),
-                ),
-                if (showCompatibility)
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 9,
-                      vertical: 6,
                     ),
-                    decoration: BoxDecoration(
-                      color: const Color(0xFFF1EDFF),
-                      borderRadius: BorderRadius.circular(20),
-                    ),
-                    child: Text(
-                      '$compatibility%',
+                    const SizedBox(width: 10),
+                    Text(
+                      '$compatibility% compatível',
                       style: const TextStyle(
                         color: Color(0xFF6036D9),
                         fontWeight: FontWeight.w800,
                       ),
                     ),
-                  ),
+                  ],
+                ),
               ],
-            ),
-            const SizedBox(height: 14),
-            Wrap(
-              spacing: 12,
-              runSpacing: 8,
-              children: [
-                _Meta(icon: Icons.location_on_outlined, text: job.location),
-                _Meta(icon: Icons.laptop_outlined, text: job.mode),
-                _Meta(icon: Icons.payments_outlined, text: job.salaryLabel),
-              ].where((item) => item.text.trim().isNotEmpty).toList(),
-            ),
-            if (job.description.isNotEmpty) ...[
               const SizedBox(height: 14),
-              Text(
-                job.description,
-                maxLines: 4,
-                overflow: TextOverflow.ellipsis,
+              Wrap(
+                spacing: 12,
+                runSpacing: 8,
+                children: [
+                  _Meta(icon: Icons.location_on_outlined, text: job.location),
+                  _Meta(icon: Icons.laptop_outlined, text: job.mode),
+                  _Meta(icon: Icons.payments_outlined, text: job.salaryLabel),
+                ].where((item) => item.text.trim().isNotEmpty).toList(),
               ),
-            ],
-            if (job.requirements.isNotEmpty) ...[
-              const SizedBox(height: 12),
-              Text(
-                'Requisitos: ${job.requirements}',
-                style: const TextStyle(color: Color(0xFF65738A)),
-              ),
-            ],
-            const SizedBox(height: 16),
-            Row(
-              children: [
-                Expanded(
-                  child: OutlinedButton.icon(
-                    onPressed: onSkip,
-                    icon: const Icon(Icons.close_rounded),
-                    label: const Text('Passar'),
-                  ),
-                ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: FilledButton.icon(
-                    onPressed: onLike,
-                    icon: const Icon(Icons.favorite_border),
-                    label: const Text('Tenho interesse'),
-                  ),
+              if (job.description.isNotEmpty) ...[
+                const SizedBox(height: 14),
+                Text(
+                  job.description,
+                  maxLines: cardStyle ? 3 : 4,
+                  overflow: TextOverflow.ellipsis,
                 ),
               ],
+              if (job.requirements.isNotEmpty) ...[
+                const SizedBox(height: 12),
+                Text(
+                  'Requisitos: ${job.requirements}',
+                  style: const TextStyle(color: Color(0xFF65738A)),
+                ),
+              ],
+              if (!cardStyle) ...[
+                const SizedBox(height: 16),
+                Row(
+                  children: [
+                    Expanded(
+                      child: OutlinedButton.icon(
+                        onPressed: onSkip,
+                        icon: const Icon(Icons.close_rounded),
+                        label: const Text('Passar'),
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: FilledButton.icon(
+                        onPressed: onLike,
+                        icon: const Icon(Icons.favorite_border),
+                        label: const Text('Tenho interesse'),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _JobHero extends StatelessWidget {
+  const _JobHero({
+    required this.job,
+    required this.color,
+    required this.saved,
+    required this.onToggleSaved,
+  });
+
+  final JobKeepJob job;
+  final Color color;
+  final bool saved;
+  final VoidCallback onToggleSaved;
+
+  @override
+  Widget build(BuildContext context) {
+    const foreground = Colors.white;
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(20),
+      child: SizedBox(
+        height: 220,
+        width: double.infinity,
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            ColoredBox(color: color),
+            if (job.bannerUrl.isNotEmpty)
+              Image.network(
+                job.bannerUrl,
+                fit: BoxFit.cover,
+                errorBuilder: (_, _, _) => _HeroArtwork(job: job, color: color),
+              )
+            else
+              _HeroArtwork(job: job, color: color),
+            DecoratedBox(
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  colors: [
+                    Colors.black.withValues(alpha: .04),
+                    Colors.black.withValues(alpha: .72),
+                  ],
+                ),
+              ),
+            ),
+            Positioned(
+              top: 14,
+              right: 14,
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  color: Colors.white.withValues(alpha: .94),
+                  borderRadius: BorderRadius.circular(20),
+                ),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 11,
+                    vertical: 7,
+                  ),
+                  child: Text(
+                    '${job.area}${job.level.isEmpty ? '' : ' · ${job.level}'}',
+                    style: const TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+            Positioned(
+              left: 16,
+              bottom: 16,
+              right: 56,
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: [
+                  _CompanyLogo(name: job.company, imageUrl: job.logoUrl),
+                  const SizedBox(width: 11),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          job.title,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            color: foreground,
+                            fontSize: 20,
+                            fontWeight: FontWeight.w900,
+                          ),
+                        ),
+                        const SizedBox(height: 3),
+                        Text(
+                          job.company,
+                          style: TextStyle(
+                            color: foreground.withValues(alpha: .88),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            Positioned(
+              right: 14,
+              bottom: 14,
+              child: IconButton.filledTonal(
+                tooltip: 'Salvar vaga',
+                onPressed: onToggleSaved,
+                icon: Icon(
+                  saved
+                      ? Icons.bookmark_rounded
+                      : Icons.bookmark_border_rounded,
+                ),
+                style: IconButton.styleFrom(
+                  backgroundColor: Colors.white.withValues(alpha: .92),
+                ),
+              ),
             ),
           ],
         ),
       ),
     );
   }
+}
+
+class _HeroArtwork extends StatelessWidget {
+  const _HeroArtwork({required this.job, required this.color});
+
+  final JobKeepJob job;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) => Stack(
+    children: [
+      Positioned(
+        right: -35,
+        top: -70,
+        child: _ArtworkCircle(
+          color: Colors.white.withValues(alpha: .14),
+          size: 230,
+        ),
+      ),
+      Positioned(
+        left: 70,
+        bottom: -145,
+        child: _ArtworkCircle(
+          color: Colors.black.withValues(alpha: .11),
+          size: 260,
+        ),
+      ),
+      Center(
+        child: job.logoUrl.isEmpty
+            ? const Icon(
+                Icons.work_outline_rounded,
+                size: 86,
+                color: Color(0xD9FFFFFF),
+              )
+            : _CompanyLogo(name: job.company, imageUrl: job.logoUrl, size: 88),
+      ),
+    ],
+  );
+}
+
+class _ArtworkCircle extends StatelessWidget {
+  const _ArtworkCircle({required this.color, required this.size});
+
+  final Color color;
+  final double size;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    width: size,
+    height: size,
+    decoration: BoxDecoration(shape: BoxShape.circle, color: color),
+  );
+}
+
+Color _colorFromHex(String value) {
+  final normalized = value.replaceFirst('#', '');
+  final parsed = int.tryParse(normalized, radix: 16);
+  return parsed == null ? const Color(0xFF4F46E5) : Color(0xFF000000 | parsed);
+}
+
+String? _fontFamilyFromCss(String cssFamily) {
+  if (cssFamily.trim().isEmpty) return null;
+  return cssFamily
+      .split(',')
+      .first
+      .trim()
+      .replaceAll('"', '')
+      .replaceAll("'", '');
+}
+
+class SettingsTab extends StatelessWidget {
+  const SettingsTab({
+    required this.api,
+    required this.user,
+    required this.onLogout,
+    super.key,
+  });
+
+  final ApiClient api;
+  final JsonMap user;
+  final Future<void> Function() onLogout;
+
+  Future<void> _export(BuildContext context) async {
+    await Clipboard.setData(
+      ClipboardData(text: const JsonEncoder.withIndent('  ').convert(user)),
+    );
+    if (context.mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'Dados do perfil copiados para a área de transferência.',
+          ),
+        ),
+      );
+    }
+  }
+
+  Future<void> _deleteAccount(BuildContext context) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Excluir minha conta?'),
+        content: const Text(
+          'Sua conta e os dados associados serão removidos. Essa ação não pode ser desfeita.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Cancelar'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('Excluir conta'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !context.mounted) return;
+    try {
+      await api.delete('/me');
+      await onLogout();
+    } on ApiException catch (error) {
+      if (context.mounted) {
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text(error.message)));
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => ListView(
+    padding: const EdgeInsets.fromLTRB(20, 22, 20, 28),
+    children: [
+      Text(
+        'Configurações',
+        style: Theme.of(
+          context,
+        ).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w800),
+      ),
+      const SizedBox(height: 6),
+      const Text('Gerencie seus dados e sua conta.'),
+      const SizedBox(height: 18),
+      Card(
+        child: ListTile(
+          leading: const Icon(Icons.download_outlined),
+          title: const Text('Exportar perfil'),
+          subtitle: const Text('Copie os dados do seu perfil em JSON.'),
+          trailing: const Icon(Icons.chevron_right),
+          onTap: () => _export(context),
+        ),
+      ),
+      const SizedBox(height: 10),
+      Card(
+        color: Theme.of(context).colorScheme.errorContainer,
+        child: ListTile(
+          leading: Icon(
+            Icons.delete_outline,
+            color: Theme.of(context).colorScheme.error,
+          ),
+          title: const Text('Excluir minha conta'),
+          subtitle: const Text('Remove seu acesso e os dados associados.'),
+          onTap: () => _deleteAccount(context),
+        ),
+      ),
+    ],
+  );
+}
+
+class AdminTab extends StatelessWidget {
+  const AdminTab({
+    required this.users,
+    required this.jobs,
+    required this.matchCount,
+    required this.currentUserId,
+    required this.onSetActive,
+    required this.onDeleteUser,
+    required this.onDeleteJob,
+    required this.onRestoreDemo,
+    super.key,
+  });
+
+  final List<JsonMap> users;
+  final List<JobKeepJob> jobs;
+  final int matchCount;
+  final String currentUserId;
+  final Future<void> Function(String id, bool active) onSetActive;
+  final Future<void> Function(String id) onDeleteUser;
+  final Future<void> Function(String id) onDeleteJob;
+  final Future<void> Function() onRestoreDemo;
+
+  Future<bool> _confirm(
+    BuildContext context,
+    String title,
+    String message,
+  ) async =>
+      await showDialog<bool>(
+        context: context,
+        builder: (context) => AlertDialog(
+          title: Text(title),
+          content: Text(message),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context, false),
+              child: const Text('Cancelar'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(context, true),
+              child: const Text('Confirmar'),
+            ),
+          ],
+        ),
+      ) ??
+      false;
+
+  @override
+  Widget build(BuildContext context) => ListView(
+    padding: const EdgeInsets.fromLTRB(20, 22, 20, 28),
+    children: [
+      Text(
+        'Painel administrativo',
+        style: Theme.of(
+          context,
+        ).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w800),
+      ),
+      const SizedBox(height: 6),
+      const Text('Gerencie usuários e oportunidades cadastrados.'),
+      const SizedBox(height: 16),
+      Row(
+        children: [
+          Expanded(
+            child: _AdminCount(
+              label: 'Usuários',
+              count: users.length,
+              icon: Icons.people_outline,
+            ),
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: _AdminCount(
+              label: 'Vagas',
+              count: jobs.length,
+              icon: Icons.work_outline,
+            ),
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: _AdminCount(
+              label: 'Matches',
+              count: matchCount,
+              icon: Icons.favorite_outline,
+            ),
+          ),
+        ],
+      ),
+      const SizedBox(height: 14),
+      OutlinedButton.icon(
+        onPressed: () async {
+          if (await _confirm(
+            context,
+            'Restaurar demonstração?',
+            'As alterações nos registros de demonstração serão apagadas.',
+          )) {
+            await onRestoreDemo();
+          }
+        },
+        icon: const Icon(Icons.restart_alt),
+        label: const Text('Restaurar demonstração'),
+      ),
+      const SizedBox(height: 18),
+      const Text(
+        'Usuários',
+        style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800),
+      ),
+      const SizedBox(height: 8),
+      ...users.map((person) {
+        final id = stringValue(person['id']);
+        final active = person['active'] != false;
+        final role = switch (stringValue(person['role'])) {
+          'candidate' => 'Candidato',
+          'company' => 'Empresa',
+          _ => 'Admin',
+        };
+        return Card(
+          child: ListTile(
+            title: Text(stringValue(person['name'], 'Conta')),
+            subtitle: Text(
+              '${stringValue(person['email'])} · $role · ${active ? 'Ativa' : 'Desativada'}',
+            ),
+            isThreeLine: true,
+            trailing: PopupMenuButton<String>(
+              onSelected: (action) async {
+                if (action == 'active') {
+                  await onSetActive(id, !active);
+                } else if (action == 'delete') {
+                  final confirmed = await _confirm(
+                    context,
+                    'Excluir conta?',
+                    'Excluir ${stringValue(person['email'])}?',
+                  );
+                  if (!context.mounted || !confirmed) return;
+                  await onDeleteUser(id);
+                }
+              },
+              itemBuilder: (_) => [
+                if (id != currentUserId)
+                  PopupMenuItem(
+                    value: 'active',
+                    child: Text(active ? 'Desativar' : 'Ativar'),
+                  ),
+                if (id != currentUserId)
+                  const PopupMenuItem(value: 'delete', child: Text('Excluir')),
+              ],
+            ),
+          ),
+        );
+      }),
+      const SizedBox(height: 16),
+      const Text(
+        'Vagas cadastradas',
+        style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800),
+      ),
+      const SizedBox(height: 8),
+      ...jobs.map(
+        (job) => Card(
+          child: ListTile(
+            title: Text(job.title),
+            subtitle: Text('${job.company} · ${job.area}'),
+            trailing: IconButton(
+              tooltip: 'Excluir vaga',
+              icon: const Icon(Icons.delete_outline),
+              onPressed: () async {
+                if (await _confirm(
+                  context,
+                  'Excluir vaga?',
+                  'A vaga “${job.title}” será removida.',
+                )) {
+                  await onDeleteJob(job.id);
+                }
+              },
+            ),
+          ),
+        ),
+      ),
+    ],
+  );
+}
+
+class _AdminCount extends StatelessWidget {
+  const _AdminCount({
+    required this.label,
+    required this.count,
+    required this.icon,
+  });
+
+  final String label;
+  final int count;
+  final IconData icon;
+
+  @override
+  Widget build(BuildContext context) => Card(
+    child: Padding(
+      padding: const EdgeInsets.all(16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(icon, color: Theme.of(context).colorScheme.primary),
+          const SizedBox(height: 8),
+          Text(label),
+          Text('$count', style: Theme.of(context).textTheme.headlineSmall),
+        ],
+      ),
+    ),
+  );
+}
+
+class _SwipeActionButton extends StatelessWidget {
+  const _SwipeActionButton({
+    required this.icon,
+    required this.color,
+    required this.label,
+    required this.onPressed,
+  });
+
+  final IconData icon;
+  final Color color;
+  final String label;
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) => Column(
+    mainAxisSize: MainAxisSize.min,
+    children: [
+      Material(
+        color: Colors.white,
+        shape: const CircleBorder(),
+        elevation: 3,
+        child: IconButton(
+          onPressed: onPressed,
+          icon: Icon(icon, color: color, size: 25),
+          iconSize: 25,
+          tooltip: label,
+          style: IconButton.styleFrom(fixedSize: const Size(54, 54)),
+        ),
+      ),
+      const SizedBox(height: 5),
+      Text(label, style: const TextStyle(fontSize: 12)),
+    ],
+  );
 }
 
 class CompanyJobsTab extends StatelessWidget {
@@ -810,7 +1863,8 @@ class CompanyCandidatesTab extends StatelessWidget {
   final List<JsonMap> matches;
   final String? selectedJobId;
   final ValueChanged<String?> onJobSelected;
-  final Future<void> Function(String candidateId, String jobId) onRespond;
+  final Future<void> Function(String candidateId, String jobId, String action)
+  onRespond;
   final Future<void> Function(String applicationId, String status)
   onApplicationStatus;
   final void Function(JobKeepMatch match, String name, String title) onChat;
@@ -993,14 +2047,49 @@ class CompanyCandidatesTab extends StatelessWidget {
                               : 'Interesse registrado. Atualize para sincronizar o match.',
                           style: const TextStyle(color: Color(0xFF6036D9)),
                         ),
-                      ] else ...[
-                        const SizedBox(height: 10),
-                        FilledButton.icon(
+                      ] else if (companyAction?['action'] == 'skip') ...[
+                        const SizedBox(height: 8),
+                        const Text('Perfil recusado para esta vaga.'),
+                        const SizedBox(height: 8),
+                        OutlinedButton.icon(
                           onPressed: currentId == null
                               ? null
-                              : () => onRespond(candidateId, currentId),
+                              : () => onRespond(candidateId, currentId, 'like'),
                           icon: const Icon(Icons.favorite_border),
-                          label: const Text('Demonstrar interesse'),
+                          label: const Text('Reconsiderar perfil'),
+                        ),
+                      ] else ...[
+                        const SizedBox(height: 10),
+                        Row(
+                          children: [
+                            Expanded(
+                              child: OutlinedButton.icon(
+                                onPressed: currentId == null
+                                    ? null
+                                    : () => onRespond(
+                                        candidateId,
+                                        currentId,
+                                        'skip',
+                                      ),
+                                icon: const Icon(Icons.close),
+                                label: const Text('Recusar'),
+                              ),
+                            ),
+                            const SizedBox(width: 10),
+                            Expanded(
+                              child: FilledButton.icon(
+                                onPressed: currentId == null
+                                    ? null
+                                    : () => onRespond(
+                                        candidateId,
+                                        currentId,
+                                        'like',
+                                      ),
+                                icon: const Icon(Icons.favorite_border),
+                                label: const Text('Interesse'),
+                              ),
+                            ),
+                          ],
                         ),
                       ],
                     ],
@@ -1192,7 +2281,13 @@ class MatchesTab extends StatelessWidget {
 }
 
 class ProfileTab extends StatefulWidget {
-  const ProfileTab({required this.api, required this.user, required this.onSave, this.showOnboarding = false, super.key});
+  const ProfileTab({
+    required this.api,
+    required this.user,
+    required this.onSave,
+    this.showOnboarding = false,
+    super.key,
+  });
 
   final ApiClient api;
   final JsonMap user;
@@ -1214,12 +2309,15 @@ class _ProfileTabState extends State<ProfileTab> {
   late final TextEditingController _industry;
   late final TextEditingController _phone;
   late final TextEditingController _size;
+  late final TextEditingController _companyBannerColor;
+  late final TextEditingController _companyFontFamily;
   late final TextEditingController _salaryMin;
   late final TextEditingController _salaryMax;
   late final TextEditingController _experience;
   late final TextEditingController _education;
   late final TextEditingController _preferredAreas;
   late String _workMode;
+  late String _companyLogoDataUrl;
   bool _saving = false;
   bool _analyzingResume = false;
   late bool _showOnboarding;
@@ -1245,6 +2343,16 @@ class _ProfileTabState extends State<ProfileTab> {
     );
     _phone = TextEditingController(text: stringValue(widget.user['phone']));
     _size = TextEditingController(text: stringValue(widget.user['size']));
+    _companyBannerColor = TextEditingController(
+      text: stringValue(widget.user['companyBannerColor'], '#4f46e5'),
+    );
+    _companyFontFamily = TextEditingController(
+      text: stringValue(
+        widget.user['companyFontFamily'],
+        'system-ui, sans-serif',
+      ),
+    );
+    _companyLogoDataUrl = stringValue(widget.user['companyLogoUrl']);
     _salaryMin = TextEditingController(
       text: stringValue(widget.user['salaryMin']),
     );
@@ -1277,6 +2385,15 @@ class _ProfileTabState extends State<ProfileTab> {
     _industry.text = stringValue(widget.user['industry']);
     _phone.text = stringValue(widget.user['phone']);
     _size.text = stringValue(widget.user['size']);
+    _companyBannerColor.text = stringValue(
+      widget.user['companyBannerColor'],
+      '#4f46e5',
+    );
+    _companyFontFamily.text = stringValue(
+      widget.user['companyFontFamily'],
+      'system-ui, sans-serif',
+    );
+    _companyLogoDataUrl = stringValue(widget.user['companyLogoUrl']);
     _salaryMin.text = stringValue(widget.user['salaryMin']);
     _salaryMax.text = stringValue(widget.user['salaryMax']);
     _experience.text = stringValue(widget.user['experience']);
@@ -1301,6 +2418,8 @@ class _ProfileTabState extends State<ProfileTab> {
     _industry.dispose();
     _phone.dispose();
     _size.dispose();
+    _companyBannerColor.dispose();
+    _companyFontFamily.dispose();
     _salaryMin.dispose();
     _salaryMax.dispose();
     _experience.dispose();
@@ -1327,6 +2446,17 @@ class _ProfileTabState extends State<ProfileTab> {
       );
       return;
     }
+    if (_company &&
+        !RegExp(
+          r'^#[0-9a-fA-F]{6}$',
+        ).hasMatch(_companyBannerColor.text.trim())) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Informe uma cor válida no formato #RRGGBB.'),
+        ),
+      );
+      return;
+    }
     setState(() => _saving = true);
     final body = <String, dynamic>{
       'name': _name.text.trim(),
@@ -1338,6 +2468,9 @@ class _ProfileTabState extends State<ProfileTab> {
         'industry': _industry.text.trim(),
         'phone': _phone.text.trim(),
         'size': _size.text.trim(),
+        'companyLogoUrl': _companyLogoDataUrl,
+        'companyBannerColor': _companyBannerColor.text.trim(),
+        'companyFontFamily': _companyFontFamily.text,
       },
       if (!_company) ...{
         'title': _title.text.trim(),
@@ -1377,6 +2510,29 @@ class _ProfileTabState extends State<ProfileTab> {
     }
   }
 
+  Future<void> _pickCompanyLogo() async {
+    final selection = await FilePicker.pickFiles(
+      type: FileType.image,
+      withData: true,
+    );
+    if (selection == null || selection.files.isEmpty) return;
+    final file = selection.files.single;
+    final bytes = file.bytes;
+    final mime = switch (file.extension?.toLowerCase()) {
+      'png' => 'image/png',
+      'jpg' || 'jpeg' => 'image/jpeg',
+      'webp' => 'image/webp',
+      _ => '',
+    };
+    if (bytes == null || mime.isEmpty || bytes.length > 1024 * 1024) {
+      _showMessage('Escolha uma imagem PNG, JPG ou WebP de até 1 MB.');
+      return;
+    }
+    setState(
+      () => _companyLogoDataUrl = 'data:$mime;base64,${base64Encode(bytes)}',
+    );
+  }
+
   List<String> _strings(dynamic value) => _stringList(value);
 
   Future<void> _saveCollection(String field, List<dynamic> values) async {
@@ -1405,8 +2561,14 @@ class _ProfileTabState extends State<ProfileTab> {
         title: Text('Excluir todos: $label?'),
         content: const Text('Essa aÃ§Ã£o nÃ£o pode ser desfeita.'),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Cancelar')),
-          FilledButton(onPressed: () => Navigator.pop(context, true), child: const Text('Excluir tudo')),
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Cancelar'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('Excluir tudo'),
+          ),
         ],
       ),
     );
@@ -1474,10 +2636,17 @@ class _ProfileTabState extends State<ProfileTab> {
       final title = stringValue(draft['title']);
       final location = stringValue(draft['location']);
       final bio = stringValue(draft['bio']);
-      if (title.isEmpty && location.isEmpty && bio.isEmpty && skills.isEmpty &&
-          experiences.isEmpty && education.isEmpty && projects.isEmpty &&
+      if (title.isEmpty &&
+          location.isEmpty &&
+          bio.isEmpty &&
+          skills.isEmpty &&
+          experiences.isEmpty &&
+          education.isEmpty &&
+          projects.isEmpty &&
           certifications.isEmpty) {
-        throw const ApiException('NÃ£o encontrei informaÃ§Ãµes no currÃ­culo. Os dados atuais foram mantidos.');
+        throw const ApiException(
+          'NÃ£o encontrei informaÃ§Ãµes no currÃ­culo. Os dados atuais foram mantidos.',
+        );
       }
       final replacing = widget.user['resume'] is Map;
       final existingSkills = _strings(widget.user['skills']);
@@ -1486,14 +2655,24 @@ class _ProfileTabState extends State<ProfileTab> {
       final existingProjects = mapList(widget.user['projects']);
       final existingCertifications = _strings(widget.user['certifications']);
       final body = <String, dynamic>{
-        'title': replacing ? title : (title.isEmpty ? _title.text.trim() : title),
-        'location': replacing ? location : (location.isEmpty ? _location.text.trim() : location),
+        'title': replacing
+            ? title
+            : (title.isEmpty ? _title.text.trim() : title),
+        'location': replacing
+            ? location
+            : (location.isEmpty ? _location.text.trim() : location),
         'bio': replacing ? bio : (bio.isEmpty ? _bio.text.trim() : bio),
         'skills': replacing ? skills : {...existingSkills, ...skills}.toList(),
-        'experiences': replacing ? experiences : [...existingExperiences, ...experiences],
-        'educationItems': replacing ? education : [...existingEducation, ...education],
+        'experiences': replacing
+            ? experiences
+            : [...existingExperiences, ...experiences],
+        'educationItems': replacing
+            ? education
+            : [...existingEducation, ...education],
         'projects': replacing ? projects : [...existingProjects, ...projects],
-        'certifications': replacing ? certifications : {...existingCertifications, ...certifications}.toList(),
+        'certifications': replacing
+            ? certifications
+            : {...existingCertifications, ...certifications}.toList(),
         if (replacing) ...{'experience': '', 'education': ''},
         'resume': {
           'name': file.name,
@@ -1503,11 +2682,21 @@ class _ProfileTabState extends State<ProfileTab> {
         },
       };
       await widget.onSave(body);
-      if (mounted) _showMessage(replacing ? 'CurrÃ­culo substituÃ­do e perfil atualizado.' : 'CurrÃ­culo analisado e perfil preenchido.');
+      if (mounted) {
+        _showMessage(
+          replacing
+              ? 'CurrÃ­culo substituÃ­do e perfil atualizado.'
+              : 'CurrÃ­culo analisado e perfil preenchido.',
+        );
+      }
     } on ApiException catch (error) {
       if (mounted) _showMessage(error.message);
     } catch (_) {
-      if (mounted) _showMessage('NÃ£o foi possÃ­vel analisar o currÃ­culo. Os dados atuais foram mantidos.');
+      if (mounted) {
+        _showMessage(
+          'NÃ£o foi possÃ­vel analisar o currÃ­culo. Os dados atuais foram mantidos.',
+        );
+      }
     } finally {
       if (mounted) setState(() => _analyzingResume = false);
     }
@@ -1516,18 +2705,26 @@ class _ProfileTabState extends State<ProfileTab> {
   Future<JsonMap?> _editRecord(String field, {JsonMap? initial}) async {
     final fields = switch (field) {
       'experiences' => <String, String>{
-          'role': 'Cargo', 'company': 'Empresa', 'location': 'LocalizaÃ§Ã£o',
-          'startDate': 'InÃ­cio (YYYY-MM)', 'endDate': 'TÃ©rmino (YYYY-MM ou Atual)',
-          'description': 'DescriÃ§Ã£o',
-        },
+        'role': 'Cargo',
+        'company': 'Empresa',
+        'location': 'LocalizaÃ§Ã£o',
+        'startDate': 'InÃ­cio (YYYY-MM)',
+        'endDate': 'TÃ©rmino (YYYY-MM ou Atual)',
+        'description': 'DescriÃ§Ã£o',
+      },
       'educationItems' => <String, String>{
-          'course': 'Curso ou formaÃ§Ã£o', 'institution': 'InstituiÃ§Ã£o',
-          'level': 'NÃ­vel', 'startDate': 'InÃ­cio (YYYY-MM)', 'endDate': 'ConclusÃ£o (YYYY-MM)',
-        },
+        'course': 'Curso ou formaÃ§Ã£o',
+        'institution': 'InstituiÃ§Ã£o',
+        'level': 'NÃ­vel',
+        'startDate': 'InÃ­cio (YYYY-MM)',
+        'endDate': 'ConclusÃ£o (YYYY-MM)',
+      },
       _ => <String, String>{
-          'title': 'Nome do projeto', 'description': 'DescriÃ§Ã£o',
-          'technologies': 'Tecnologias (separadas por vÃ­rgula)', 'url': 'Link',
-        },
+        'title': 'Nome do projeto',
+        'description': 'DescriÃ§Ã£o',
+        'technologies': 'Tecnologias (separadas por vÃ­rgula)',
+        'url': 'Link',
+      },
     };
     final controllers = <String, TextEditingController>{
       for (final key in fields.keys)
@@ -1558,7 +2755,10 @@ class _ProfileTabState extends State<ProfileTab> {
           ),
         ),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancelar')),
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Cancelar'),
+          ),
           FilledButton(
             onPressed: () {
               final value = <String, dynamic>{
@@ -1566,7 +2766,10 @@ class _ProfileTabState extends State<ProfileTab> {
                   entry.key: entry.key == 'technologies'
                       ? _stringList(entry.value.text)
                       : entry.value.text.trim(),
-                'id': stringValue(initial?['id'], DateTime.now().microsecondsSinceEpoch.toString()),
+                'id': stringValue(
+                  initial?['id'],
+                  DateTime.now().microsecondsSinceEpoch.toString(),
+                ),
               };
               Navigator.pop(context, value);
             },
@@ -1585,9 +2788,12 @@ class _ProfileTabState extends State<ProfileTab> {
     final values = field == 'experiences'
         ? mapList(widget.user['experiences'])
         : field == 'educationItems'
-            ? mapList(widget.user['educationItems'])
-            : mapList(widget.user['projects']);
-    final edited = await _editRecord(field, initial: index == null ? null : values[index]);
+        ? mapList(widget.user['educationItems'])
+        : mapList(widget.user['projects']);
+    final edited = await _editRecord(
+      field,
+      initial: index == null ? null : values[index],
+    );
     if (edited == null) return;
     if (index == null) {
       values.add(edited);
@@ -1604,11 +2810,25 @@ class _ProfileTabState extends State<ProfileTab> {
     final result = await showDialog<String>(
       context: context,
       builder: (context) => AlertDialog(
-        title: Text(index == null ? 'Adicionar certificaÃ§Ã£o' : 'Editar certificaÃ§Ã£o'),
-        content: TextField(controller: controller, autofocus: true, decoration: const InputDecoration(labelText: 'Curso ou certificaÃ§Ã£o')),
+        title: Text(
+          index == null ? 'Adicionar certificaÃ§Ã£o' : 'Editar certificaÃ§Ã£o',
+        ),
+        content: TextField(
+          controller: controller,
+          autofocus: true,
+          decoration: const InputDecoration(
+            labelText: 'Curso ou certificaÃ§Ã£o',
+          ),
+        ),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancelar')),
-          FilledButton(onPressed: () => Navigator.pop(context, controller.text.trim()), child: const Text('Salvar')),
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Cancelar'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, controller.text.trim()),
+            child: const Text('Salvar'),
+          ),
         ],
       ),
     );
@@ -1653,11 +2873,21 @@ class _ProfileTabState extends State<ProfileTab> {
           children: [
             Row(
               children: [
-                Expanded(child: Text(title, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700))),
+                Expanded(
+                  child: Text(
+                    title,
+                    style: const TextStyle(
+                      fontSize: 17,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ),
                 if (count > 0)
                   IconButton(
                     tooltip: 'Excluir tudo',
-                    onPressed: _saving ? null : () => _clearCollection(field, title.toLowerCase()),
+                    onPressed: _saving
+                        ? null
+                        : () => _clearCollection(field, title.toLowerCase()),
                     icon: const Icon(Icons.delete_sweep_outlined),
                   ),
                 IconButton(
@@ -1668,7 +2898,12 @@ class _ProfileTabState extends State<ProfileTab> {
               ],
             ),
             if (children.isEmpty)
-              Text('Adicione $title em seu perfil.', style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant))
+              Text(
+                'Adicione $title em seu perfil.',
+                style: TextStyle(
+                  color: Theme.of(context).colorScheme.onSurfaceVariant,
+                ),
+              )
             else
               ...children,
           ],
@@ -1683,42 +2918,88 @@ class _ProfileTabState extends State<ProfileTab> {
     required VoidCallback onEdit,
     required VoidCallback onDelete,
   }) => ListTile(
-        contentPadding: EdgeInsets.zero,
-        title: Text(title),
-        subtitle: subtitle.isEmpty ? null : Text(subtitle),
-        trailing: Wrap(
-          children: [
-            IconButton(onPressed: onEdit, icon: const Icon(Icons.edit_outlined), tooltip: 'Editar'),
-            IconButton(onPressed: onDelete, icon: const Icon(Icons.delete_outline), tooltip: 'Excluir'),
-          ],
+    contentPadding: EdgeInsets.zero,
+    title: Text(title),
+    subtitle: subtitle.isEmpty ? null : Text(subtitle),
+    trailing: Wrap(
+      children: [
+        IconButton(
+          onPressed: onEdit,
+          icon: const Icon(Icons.edit_outlined),
+          tooltip: 'Editar',
         ),
-      );
+        IconButton(
+          onPressed: onDelete,
+          icon: const Icon(Icons.delete_outline),
+          tooltip: 'Excluir',
+        ),
+      ],
+    ),
+  );
 
   Widget _resumeCard() {
     final resume = widget.user['resume'];
     final hasResume = resume is Map;
-    final filename = hasResume ? stringValue(resume['name'], 'Currículo PDF') : '';
+    final filename = hasResume
+        ? stringValue(resume['name'], 'Currículo PDF')
+        : '';
     return Card(
       child: Padding(
         padding: const EdgeInsets.all(16),
-        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          const Text('Currículo', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700)),
-          const SizedBox(height: 6),
-          Text(hasResume ? filename : 'Envie um PDF para preencher seu perfil automaticamente.'),
-          const SizedBox(height: 12),
-          SizedBox(width: double.infinity, child: FilledButton.icon(
-            onPressed: _analyzingResume ? null : _pickAndAnalyzeResume,
-            icon: _analyzingResume
-                ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
-                : const Icon(Icons.upload_file_outlined),
-            label: Text(_analyzingResume ? 'Analisando currículo...' : hasResume ? 'Trocar currículo e substituir dados' : 'Selecionar currículo PDF'),
-          )),
-          if (hasResume) Align(alignment: Alignment.centerRight, child: TextButton.icon(
-            onPressed: _saving || _analyzingResume ? null : _clearResumeFile,
-            icon: const Icon(Icons.delete_outline), label: const Text('Remover PDF'),
-          )),
-          Text('O arquivo é enviado ao serviço de análise configurado no JobKeep para extrair os dados do perfil.', style: TextStyle(fontSize: 12, color: Theme.of(context).colorScheme.onSurfaceVariant)),
-        ]),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text(
+              'Currículo',
+              style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700),
+            ),
+            const SizedBox(height: 6),
+            Text(
+              hasResume
+                  ? filename
+                  : 'Envie um PDF para preencher seu perfil automaticamente.',
+            ),
+            const SizedBox(height: 12),
+            SizedBox(
+              width: double.infinity,
+              child: FilledButton.icon(
+                onPressed: _analyzingResume ? null : _pickAndAnalyzeResume,
+                icon: _analyzingResume
+                    ? const SizedBox(
+                        width: 18,
+                        height: 18,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                    : const Icon(Icons.upload_file_outlined),
+                label: Text(
+                  _analyzingResume
+                      ? 'Analisando currículo...'
+                      : hasResume
+                      ? 'Trocar currículo e substituir dados'
+                      : 'Selecionar currículo PDF',
+                ),
+              ),
+            ),
+            if (hasResume)
+              Align(
+                alignment: Alignment.centerRight,
+                child: TextButton.icon(
+                  onPressed: _saving || _analyzingResume
+                      ? null
+                      : _clearResumeFile,
+                  icon: const Icon(Icons.delete_outline),
+                  label: const Text('Remover PDF'),
+                ),
+              ),
+            Text(
+              'O arquivo é enviado ao serviço de análise configurado no JobKeep para extrair os dados do perfil.',
+              style: TextStyle(
+                fontSize: 12,
+                color: Theme.of(context).colorScheme.onSurfaceVariant,
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -1726,66 +3007,141 @@ class _ProfileTabState extends State<ProfileTab> {
   Widget _skillsSection() {
     final skills = _strings(widget.user['skills']);
     return _careerSection(
-      title: 'Habilidades', field: 'skills', onAdd: _addSkill,
+      title: 'Habilidades',
+      field: 'skills',
+      onAdd: _addSkill,
       children: [
-        if (skills.isNotEmpty) Wrap(spacing: 6, runSpacing: 4, children: [
-          for (final skill in skills) InputChip(
-            label: Text(skill), onDeleted: _saving ? null : () => _saveCollection('skills', skills.where((item) => item != skill).toList()),
+        if (skills.isNotEmpty)
+          Wrap(
+            spacing: 6,
+            runSpacing: 4,
+            children: [
+              for (final skill in skills)
+                InputChip(
+                  label: Text(skill),
+                  onDeleted: _saving
+                      ? null
+                      : () => _saveCollection(
+                          'skills',
+                          skills.where((item) => item != skill).toList(),
+                        ),
+                ),
+            ],
           ),
-        ]),
-        Row(children: [
-          Expanded(child: TextField(controller: _skillInput, decoration: const InputDecoration(hintText: 'Adicionar habilidade'), onSubmitted: (_) => _addSkill())),
-          IconButton(onPressed: _saving ? null : _addSkill, icon: const Icon(Icons.add), tooltip: 'Adicionar habilidade'),
-        ]),
+        Row(
+          children: [
+            Expanded(
+              child: TextField(
+                controller: _skillInput,
+                decoration: const InputDecoration(
+                  hintText: 'Adicionar habilidade',
+                ),
+                onSubmitted: (_) => _addSkill(),
+              ),
+            ),
+            IconButton(
+              onPressed: _saving ? null : _addSkill,
+              icon: const Icon(Icons.add),
+              tooltip: 'Adicionar habilidade',
+            ),
+          ],
+        ),
       ],
     );
   }
 
   Widget _experiencesSection() {
     final values = mapList(widget.user['experiences']);
-    return _careerSection(title: 'Experiência profissional', field: 'experiences', onAdd: () => _editCollectionItem('experiences'), children: [
-      for (var i = 0; i < values.length; i++) _recordTile(
-        title: [stringValue(values[i]['role']), stringValue(values[i]['company'])].where((s) => s.isNotEmpty).join(' · '),
-        subtitle: [stringValue(values[i]['startDate']), stringValue(values[i]['endDate']), stringValue(values[i]['description'])].where((s) => s.isNotEmpty).join(' · '),
-        onEdit: () => _editCollectionItem('experiences', index: i),
-        onDelete: () => _saveCollection('experiences', [...values]..removeAt(i)),
-      ),
-    ]);
+    return _careerSection(
+      title: 'Experiência profissional',
+      field: 'experiences',
+      onAdd: () => _editCollectionItem('experiences'),
+      children: [
+        for (var i = 0; i < values.length; i++)
+          _recordTile(
+            title: [
+              stringValue(values[i]['role']),
+              stringValue(values[i]['company']),
+            ].where((s) => s.isNotEmpty).join(' · '),
+            subtitle: [
+              stringValue(values[i]['startDate']),
+              stringValue(values[i]['endDate']),
+              stringValue(values[i]['description']),
+            ].where((s) => s.isNotEmpty).join(' · '),
+            onEdit: () => _editCollectionItem('experiences', index: i),
+            onDelete: () =>
+                _saveCollection('experiences', [...values]..removeAt(i)),
+          ),
+      ],
+    );
   }
 
   Widget _educationSection() {
     final values = mapList(widget.user['educationItems']);
-    return _careerSection(title: 'Formação acadêmica', field: 'educationItems', onAdd: () => _editCollectionItem('educationItems'), children: [
-      for (var i = 0; i < values.length; i++) _recordTile(
-        title: [stringValue(values[i]['course']), stringValue(values[i]['institution'])].where((s) => s.isNotEmpty).join(' · '),
-        subtitle: [stringValue(values[i]['level']), stringValue(values[i]['startDate']), stringValue(values[i]['endDate'])].where((s) => s.isNotEmpty).join(' · '),
-        onEdit: () => _editCollectionItem('educationItems', index: i),
-        onDelete: () => _saveCollection('educationItems', [...values]..removeAt(i)),
-      ),
-    ]);
+    return _careerSection(
+      title: 'Formação acadêmica',
+      field: 'educationItems',
+      onAdd: () => _editCollectionItem('educationItems'),
+      children: [
+        for (var i = 0; i < values.length; i++)
+          _recordTile(
+            title: [
+              stringValue(values[i]['course']),
+              stringValue(values[i]['institution']),
+            ].where((s) => s.isNotEmpty).join(' · '),
+            subtitle: [
+              stringValue(values[i]['level']),
+              stringValue(values[i]['startDate']),
+              stringValue(values[i]['endDate']),
+            ].where((s) => s.isNotEmpty).join(' · '),
+            onEdit: () => _editCollectionItem('educationItems', index: i),
+            onDelete: () =>
+                _saveCollection('educationItems', [...values]..removeAt(i)),
+          ),
+      ],
+    );
   }
 
   Widget _projectsSection() {
     final values = mapList(widget.user['projects']);
-    return _careerSection(title: 'Projetos', field: 'projects', onAdd: () => _editCollectionItem('projects'), children: [
-      for (var i = 0; i < values.length; i++) _recordTile(
-        title: stringValue(values[i]['title'], 'Projeto'),
-        subtitle: [stringValue(values[i]['description']), _strings(values[i]['technologies']).join(', '), stringValue(values[i]['url'])].where((s) => s.isNotEmpty).join(' · '),
-        onEdit: () => _editCollectionItem('projects', index: i),
-        onDelete: () => _saveCollection('projects', [...values]..removeAt(i)),
-      ),
-    ]);
+    return _careerSection(
+      title: 'Projetos',
+      field: 'projects',
+      onAdd: () => _editCollectionItem('projects'),
+      children: [
+        for (var i = 0; i < values.length; i++)
+          _recordTile(
+            title: stringValue(values[i]['title'], 'Projeto'),
+            subtitle: [
+              stringValue(values[i]['description']),
+              _strings(values[i]['technologies']).join(', '),
+              stringValue(values[i]['url']),
+            ].where((s) => s.isNotEmpty).join(' · '),
+            onEdit: () => _editCollectionItem('projects', index: i),
+            onDelete: () =>
+                _saveCollection('projects', [...values]..removeAt(i)),
+          ),
+      ],
+    );
   }
 
   Widget _certificationsSection() {
     final values = _strings(widget.user['certifications']);
-    return _careerSection(title: 'Cursos e certificações', field: 'certifications', onAdd: () => _editCertification(), children: [
-      for (var i = 0; i < values.length; i++) _recordTile(
-        title: values[i], subtitle: '',
-        onEdit: () => _editCertification(index: i),
-        onDelete: () => _saveCollection('certifications', [...values]..removeAt(i)),
-      ),
-    ]);
+    return _careerSection(
+      title: 'Cursos e certificações',
+      field: 'certifications',
+      onAdd: () => _editCertification(),
+      children: [
+        for (var i = 0; i < values.length; i++)
+          _recordTile(
+            title: values[i],
+            subtitle: '',
+            onEdit: () => _editCertification(index: i),
+            onDelete: () =>
+                _saveCollection('certifications', [...values]..removeAt(i)),
+          ),
+      ],
+    );
   }
 
   @override
@@ -1817,13 +3173,20 @@ class _ProfileTabState extends State<ProfileTab> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    _company ? 'Conta criada! Apresente sua empresa.' : 'Conta criada! Complete seu perfil.',
-                    style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800),
+                    _company
+                        ? 'Conta criada! Apresente sua empresa.'
+                        : 'Conta criada! Complete seu perfil.',
+                    style: const TextStyle(
+                      fontSize: 17,
+                      fontWeight: FontWeight.w800,
+                    ),
                   ),
                   const SizedBox(height: 6),
-                  Text(_company
-                      ? 'Inclua as informações da empresa e personalize suas vagas para atrair talentos.'
-                      : 'Um perfil completo ajuda a destacar suas habilidades e receber oportunidades mais alinhadas.'),
+                  Text(
+                    _company
+                        ? 'Inclua as informações da empresa e personalize suas vagas para atrair talentos.'
+                        : 'Um perfil completo ajuda a destacar suas habilidades e receber oportunidades mais alinhadas.',
+                  ),
                 ],
               ),
             ),
@@ -1837,14 +3200,21 @@ class _ProfileTabState extends State<ProfileTab> {
                 CircleAvatar(
                   radius: 34,
                   backgroundColor: const Color(0xFFE9E9FF),
-                  child: Text(
-                    user.name.characters.first.toUpperCase(),
-                    style: const TextStyle(
-                      fontSize: 24,
-                      color: Color(0xFF6036D9),
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
+                  backgroundImage: _companyLogoDataUrl.startsWith('data:image/')
+                      ? MemoryImage(
+                          base64Decode(_companyLogoDataUrl.split(',').last),
+                        )
+                      : null,
+                  child: _companyLogoDataUrl.isEmpty
+                      ? Text(
+                          user.name.characters.first.toUpperCase(),
+                          style: const TextStyle(
+                            fontSize: 24,
+                            color: Color(0xFF6036D9),
+                            fontWeight: FontWeight.w700,
+                          ),
+                        )
+                      : null,
                 ),
                 const SizedBox(height: 10),
                 Text(
@@ -1875,6 +3245,110 @@ class _ProfileTabState extends State<ProfileTab> {
           _ProfileField(controller: _phone, label: 'Telefone'),
           const SizedBox(height: 12),
           _ProfileField(controller: _size, label: 'Tamanho da empresa'),
+          const SizedBox(height: 12),
+          Card(
+            child: Padding(
+              padding: const EdgeInsets.all(16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text(
+                    'Identidade visual compartilhada',
+                    style: TextStyle(fontWeight: FontWeight.w800),
+                  ),
+                  const SizedBox(height: 10),
+                  Row(
+                    children: [
+                      CircleAvatar(
+                        radius: 28,
+                        backgroundColor: const Color(0xFFF1EDFF),
+                        backgroundImage:
+                            _companyLogoDataUrl.startsWith('data:image/')
+                            ? MemoryImage(
+                                base64Decode(
+                                  _companyLogoDataUrl.split(',').last,
+                                ),
+                              )
+                            : null,
+                        child: _companyLogoDataUrl.isEmpty
+                            ? Text(
+                                _companyName.text.isEmpty
+                                    ? 'E'
+                                    : _companyName.text.characters.first
+                                          .toUpperCase(),
+                              )
+                            : null,
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            OutlinedButton.icon(
+                              onPressed: _pickCompanyLogo,
+                              icon: const Icon(Icons.upload_outlined),
+                              label: Text(
+                                _companyLogoDataUrl.isEmpty
+                                    ? 'Enviar logo'
+                                    : 'Trocar logo',
+                              ),
+                            ),
+                            const Text(
+                              'PNG, JPG ou WebP · até 1 MB',
+                              style: TextStyle(fontSize: 12),
+                            ),
+                          ],
+                        ),
+                      ),
+                      if (_companyLogoDataUrl.isNotEmpty)
+                        IconButton(
+                          tooltip: 'Remover logo',
+                          onPressed: () =>
+                              setState(() => _companyLogoDataUrl = ''),
+                          icon: const Icon(Icons.delete_outline),
+                        ),
+                    ],
+                  ),
+                  const SizedBox(height: 10),
+                  _ProfileField(
+                    controller: _companyBannerColor,
+                    label: 'Cor padrão do banner (#RRGGBB)',
+                  ),
+                  const SizedBox(height: 10),
+                  DropdownButtonFormField<String>(
+                    initialValue:
+                        _companyFontOptions.contains(_companyFontFamily.text)
+                        ? _companyFontFamily.text
+                        : _companyFontOptions.last,
+                    decoration: const InputDecoration(
+                      labelText: 'Fonte da empresa',
+                    ),
+                    items: _companyFontOptions
+                        .map(
+                          (font) => DropdownMenuItem(
+                            value: font,
+                            child: Text(font, overflow: TextOverflow.ellipsis),
+                          ),
+                        )
+                        .toList(),
+                    onChanged: (value) {
+                      if (value != null) {
+                        setState(() => _companyFontFamily.text = value);
+                      }
+                    },
+                  ),
+                  const SizedBox(height: 6),
+                  Text(
+                    'Essas definições são usadas nas vagas web e mobile.',
+                    style: TextStyle(
+                      color: Theme.of(context).colorScheme.onSurfaceVariant,
+                      fontSize: 12,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
           const SizedBox(height: 12),
         ] else ...[
           _ProfileField(controller: _title, label: 'Cargo profissional'),
@@ -1933,7 +3407,10 @@ class _ProfileTabState extends State<ProfileTab> {
           const SizedBox(height: 12),
           _certificationsSection(),
           const SizedBox(height: 12),
-          _ProfileField(controller: _experience, label: 'Experiência (ex.: 3 anos)'),
+          _ProfileField(
+            controller: _experience,
+            label: 'Experiência (ex.: 3 anos)',
+          ),
           const SizedBox(height: 12),
           _ProfileField(controller: _education, label: 'Formação resumida'),
           const SizedBox(height: 12),
@@ -1981,9 +3458,14 @@ class _ProfileField extends StatelessWidget {
 }
 
 class JobEditorDialog extends StatefulWidget {
-  const JobEditorDialog({this.job, super.key});
+  const JobEditorDialog({
+    this.job,
+    this.defaultBannerColor = '#4f46e5',
+    super.key,
+  });
 
   final JobKeepJob? job;
+  final String defaultBannerColor;
 
   @override
   State<JobEditorDialog> createState() => _JobEditorDialogState();
@@ -2013,8 +3495,13 @@ class _JobEditorDialogState extends State<JobEditorDialog> {
         'requirements',
         'logoUrl',
         'bannerUrl',
+        'bannerColor',
       ])
-        key: TextEditingController(text: stringValue(data[key])),
+        key: TextEditingController(
+          text: key == 'bannerColor'
+              ? stringValue(data[key], widget.defaultBannerColor)
+              : stringValue(data[key]),
+        ),
     };
     _mode = stringValue(data['mode'], 'Remoto');
     _level = stringValue(data['level'], 'Júnior');
@@ -2048,7 +3535,10 @@ class _JobEditorDialogState extends State<JobEditorDialog> {
     Navigator.pop(context, <String, dynamic>{
       for (final entry in _fields.entries)
         if (!['salaryMin', 'salaryMax', 'experienceYears'].contains(entry.key))
-          entry.key: entry.value.text.trim(),
+          entry.key:
+              entry.key == 'bannerColor' && entry.value.text.trim().isEmpty
+              ? widget.defaultBannerColor
+              : entry.value.text.trim(),
       'salaryMin': min,
       'salaryMax': max,
       'salary': min == null || max == null ? '' : 'R\$ $min - $max',
@@ -2164,8 +3654,21 @@ class _JobEditorDialogState extends State<JobEditorDialog> {
                     ),
                   ),
                 ),
-                _jobField('logoUrl', 'Link público da logo (opcional)', required: false),
-                _jobField('bannerUrl', 'Link público do banner (opcional)', required: false),
+                _jobField(
+                  'logoUrl',
+                  'Link público da logo (opcional)',
+                  required: false,
+                ),
+                _jobField(
+                  'bannerUrl',
+                  'Link público do banner (opcional)',
+                  required: false,
+                ),
+                _jobField(
+                  'bannerColor',
+                  'Cor do banner (#RRGGBB)',
+                  required: false,
+                ),
                 const Padding(
                   padding: EdgeInsets.only(top: 8),
                   child: Text(
@@ -2234,35 +3737,79 @@ class _Meta extends StatelessWidget {
   );
 }
 
-class _CompanyLogo extends StatelessWidget {
-  const _CompanyLogo({required this.name, required this.imageUrl});
+class _CompanyLogo extends StatefulWidget {
+  const _CompanyLogo({
+    required this.name,
+    required this.imageUrl,
+    this.size = 42,
+  });
 
   final String name;
   final String imageUrl;
+  final double size;
 
   @override
-  Widget build(BuildContext context) => ClipRRect(
-    borderRadius: BorderRadius.circular(12),
-    child: SizedBox(
-      width: 42,
-      height: 42,
-      child: imageUrl.isEmpty
-          ? Container(
-              color: const Color(0xFFF1EDFF),
-              alignment: Alignment.center,
-              child: Text(name.isEmpty ? 'E' : name.characters.first.toUpperCase(), style: const TextStyle(color: Color(0xFF6036D9), fontWeight: FontWeight.w800)),
-            )
-          : Image.network(
-              imageUrl,
-              fit: BoxFit.cover,
-              errorBuilder: (_, _, _) => Container(
-                color: const Color(0xFFF1EDFF),
-                alignment: Alignment.center,
-                child: Text(name.isEmpty ? 'E' : name.characters.first.toUpperCase(), style: const TextStyle(color: Color(0xFF6036D9), fontWeight: FontWeight.w800)),
-              ),
-            ),
-    ),
-  );
+  State<_CompanyLogo> createState() => _CompanyLogoState();
+}
+
+class _CompanyLogoState extends State<_CompanyLogo> {
+  ImageProvider<Object>? _imageProvider;
+
+  @override
+  void initState() {
+    super.initState();
+    _imageProvider = _createImageProvider(widget.imageUrl);
+  }
+
+  @override
+  void didUpdateWidget(covariant _CompanyLogo oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.imageUrl != widget.imageUrl) {
+      _imageProvider = _createImageProvider(widget.imageUrl);
+    }
+  }
+
+  ImageProvider<Object>? _createImageProvider(String source) {
+    if (source.startsWith('data:image/')) {
+      final separator = source.indexOf(',');
+      if (separator < 0) return null;
+      try {
+        return MemoryImage(base64Decode(source.substring(separator + 1)));
+      } on FormatException {
+        return null;
+      }
+    }
+    return source.isEmpty ? null : NetworkImage(source);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    Widget fallback() => Container(
+      color: const Color(0xFFF1EDFF),
+      alignment: Alignment.center,
+      child: Text(
+        widget.name.isEmpty ? 'E' : widget.name.characters.first.toUpperCase(),
+        style: const TextStyle(
+          color: Color(0xFF6036D9),
+          fontWeight: FontWeight.w800,
+        ),
+      ),
+    );
+
+    final provider = _imageProvider;
+    final image = provider == null
+        ? fallback()
+        : Image(
+            image: provider,
+            fit: BoxFit.cover,
+            errorBuilder: (_, _, _) => fallback(),
+          );
+
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(12),
+      child: SizedBox(width: widget.size, height: widget.size, child: image),
+    );
+  }
 }
 
 class _IconTile extends StatelessWidget {

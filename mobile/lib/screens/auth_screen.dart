@@ -24,6 +24,8 @@ class _AuthScreenState extends State<AuthScreen> {
   final _password = TextEditingController();
   String _role = 'candidate';
   bool _registering = false;
+  bool _recovering = false;
+  bool _recovered = false;
   bool _showPassword = false;
   bool _busy = false;
   String? _error;
@@ -72,6 +74,19 @@ class _AuthScreenState extends State<AuthScreen> {
     }
   }
 
+  Future<void> _recover() async {
+    if (!_formKey.currentState!.validate()) return;
+    setState(() { _busy = true; _error = null; });
+    try {
+      await widget.api.post('/auth/recover', {'email': _email.text.trim(), 'newPassword': _password.text});
+      if (mounted) setState(() => _recovered = true);
+    } on ApiException catch (error) {
+      if (mounted) setState(() => _error = error.message);
+    } catch (_) {
+      if (mounted) setState(() => _error = 'NÃ£o foi possÃ­vel redefinir a senha.');
+    } finally { if (mounted) setState(() => _busy = false); }
+  }
+
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
@@ -96,14 +111,14 @@ class _AuthScreenState extends State<AuthScreen> {
                   ),
                   const SizedBox(height: 36),
                   Text(
-                    _registering ? 'Crie sua conta' : 'Bem-vindo de volta',
+                    _recovering ? 'Recuperar senha' : _registering ? 'Crie sua conta' : 'Bem-vindo de volta',
                     style: Theme.of(context).textTheme.headlineSmall?.copyWith(
                       fontWeight: FontWeight.w800,
                     ),
                   ),
                   const SizedBox(height: 8),
                   Text(
-                    _registering
+                    _recovering ? 'RedefiniÃ§Ã£o local da senha. Nenhum e-mail serÃ¡ enviado.' : _registering
                         ? 'Conecte seu próximo passo profissional.'
                         : 'Entre para continuar sua jornada profissional.',
                     style: TextStyle(color: colors.onSurfaceVariant),
@@ -117,7 +132,11 @@ class _AuthScreenState extends State<AuthScreen> {
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: [
-                            if (_registering) ...[
+                            if (_recovered) ...[
+                              const Text('SolicitaÃ§Ã£o processada. Se o e-mail estiver cadastrado, a nova senha foi aplicada. FaÃ§a login para continuar.'),
+                              TextButton(onPressed: () => setState(() { _recovering = false; _recovered = false; }), child: const Text('Voltar ao login')),
+                            ] else ...[
+                            if (_registering && !_recovering) ...[
                               _textField(
                                 controller: _name,
                                 label: 'Nome',
@@ -169,7 +188,7 @@ class _AuthScreenState extends State<AuthScreen> {
                               },
                             ),
                             const SizedBox(height: 14),
-                            _textField(
+                            if (!_recovering) _textField(
                               controller: _password,
                               label: 'Senha',
                               icon: Icons.lock_outline_rounded,
@@ -187,7 +206,7 @@ class _AuthScreenState extends State<AuthScreen> {
                                       : Icons.visibility_outlined,
                                 ),
                               ),
-                              validator: (value) {
+                              validator: _recovering ? (value) => value == null || value.length < 6 ? 'A senha deve ter pelo menos 6 caracteres.' : null : (value) {
                                 if (value == null || value.length < 6) {
                                   return 'A senha deve ter pelo menos 6 caracteres.';
                                 }
@@ -212,7 +231,7 @@ class _AuthScreenState extends State<AuthScreen> {
                             ],
                             const SizedBox(height: 20),
                             FilledButton.icon(
-                              onPressed: _busy ? null : _submit,
+                              onPressed: _busy ? null : _recovering ? _recover : _submit,
                               icon: _busy
                                   ? const SizedBox(
                                       width: 18,
@@ -229,13 +248,13 @@ class _AuthScreenState extends State<AuthScreen> {
                               label: Text(
                                 _busy
                                     ? 'Aguarde...'
-                                    : _registering
+                                    : _recovering ? 'Redefinir senha' : _registering
                                     ? 'Criar conta'
                                     : 'Entrar',
                               ),
                             ),
                             const SizedBox(height: 8),
-                            TextButton(
+                            if (!_recovering) TextButton(
                               onPressed: _busy
                                   ? null
                                   : () => setState(() {
@@ -248,6 +267,8 @@ class _AuthScreenState extends State<AuthScreen> {
                                     : 'Ainda não tem conta? Cadastre-se',
                               ),
                             ),
+                            if (!_registering && !_recovering) TextButton(onPressed: _busy ? null : () => setState(() { _recovering = true; _error = null; }), child: const Text('Esqueceu sua senha?')),
+                            ],
                           ],
                         ),
                       ),

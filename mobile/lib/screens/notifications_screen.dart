@@ -25,10 +25,14 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
   String? _markingId;
 
   Future<void> _reload() async {
-    final result = await widget.api.get('/bootstrap');
-    if (!mounted) return;
-    setState(() => _notifications = mapList(result['notifications']));
-    await widget.onChanged();
+    try {
+      final result = await widget.api.get('/bootstrap');
+      if (!mounted) return;
+      setState(() => _notifications = mapList(result['notifications']));
+      await widget.onChanged();
+    } on ApiException catch (error) {
+      if (mounted) _showMessage(error.message);
+    }
   }
 
   Future<void> _markRead(String id) async {

@@ -54,6 +54,8 @@ class JobKeepJob {
   String get requirements => stringValue(data['requirements']);
   String get logoUrl => stringValue(data['logoUrl']);
   String get bannerUrl => stringValue(data['bannerUrl']);
+  String get bannerColor => stringValue(data['bannerColor'], '#4F46E5');
+  String get companyFontFamily => stringValue(data['companyFontFamily']);
   String get education => stringValue(data['education']);
   int? get salaryMin => intValue(data['salaryMin']);
   int? get salaryMax => intValue(data['salaryMax']);

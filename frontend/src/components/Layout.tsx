@@ -11,6 +11,7 @@ import {
   MessageCircle,
   Menu,
   Settings,
+  Bookmark,
   Users,
   UserRound,
   X,
@@ -48,6 +49,7 @@ export function AppLayout() {
       ? [
           { to: "/", label: "Início", icon: LayoutDashboard, end: true },
           { to: "/opportunities", label: "Explorar vagas", icon: Compass },
+          { to: "/saved", label: "Vagas salvas", icon: Bookmark },
           { to: "/applications", label: "Candidaturas", icon: FileText },
           { to: "/matches", label: "Matches e chat", icon: MessageCircle },
           { to: "/notifications", label: "Notificações", icon: Bell },
