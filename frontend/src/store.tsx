@@ -1,4 +1,4 @@
-﻿import {
+import {
   createContext,
   useCallback,
   useContext,
@@ -115,7 +115,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     try {
       await loadSession();
     } catch {
-      // O perfil bÃ¡sico retornado pela autenticaÃ§Ã£o mantÃ©m a sessÃ£o utilizÃ¡vel.
+      // O perfil básico retornado pela autenticação mantém a sessão utilizável.
     }
   }, [loadSession]);
 
@@ -156,7 +156,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         } catch (error) {
           return error instanceof Error
             ? error.message
-            : "NÃƒÂ£o foi possÃƒÂ­vel criar a conta.";
+            : "Não foi possível criar a conta.";
         }
       },
       login: async (email, password) => {
@@ -170,7 +170,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         } catch (error) {
           return error instanceof Error
             ? error.message
-            : "NÃƒÂ£o foi possÃƒÂ­vel entrar.";
+            : "Não foi possível entrar.";
         }
       },
       logout: () => {

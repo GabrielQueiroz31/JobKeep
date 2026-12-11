@@ -83,7 +83,7 @@ class _AuthScreenState extends State<AuthScreen> {
     } on ApiException catch (error) {
       if (mounted) setState(() => _error = error.message);
     } catch (_) {
-      if (mounted) setState(() => _error = 'NÃ£o foi possÃ­vel redefinir a senha.');
+      if (mounted) setState(() => _error = 'Não foi possível redefinir a senha.');
     } finally { if (mounted) setState(() => _busy = false); }
   }
 
@@ -118,7 +118,7 @@ class _AuthScreenState extends State<AuthScreen> {
                   ),
                   const SizedBox(height: 8),
                   Text(
-                    _recovering ? 'RedefiniÃ§Ã£o local da senha. Nenhum e-mail serÃ¡ enviado.' : _registering
+                    _recovering ? 'Redefinição local da senha. Nenhum e-mail será enviado.' : _registering
                         ? 'Conecte seu próximo passo profissional.'
                         : 'Entre para continuar sua jornada profissional.',
                     style: TextStyle(color: colors.onSurfaceVariant),
@@ -133,7 +133,7 @@ class _AuthScreenState extends State<AuthScreen> {
                           crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: [
                             if (_recovered) ...[
-                              const Text('SolicitaÃ§Ã£o processada. Se o e-mail estiver cadastrado, a nova senha foi aplicada. FaÃ§a login para continuar.'),
+                              const Text('Solicitação processada. Se o e-mail estiver cadastrado, a nova senha foi aplicada. Faça login para continuar.'),
                               TextButton(onPressed: () => setState(() { _recovering = false; _recovered = false; }), child: const Text('Voltar ao login')),
                             ] else ...[
                             if (_registering && !_recovering) ...[

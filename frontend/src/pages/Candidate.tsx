@@ -21,11 +21,11 @@ function matchFor(job: Job, candidate: User) {
 }
 
 function salaryLabel(job: Job, canViewConfidential = false) {
-  if (job.salaryConfidential && !canViewConfidential) return "SalÃ¡rio confidencial";
+  if (job.salaryConfidential && !canViewConfidential) return "Salário confidencial";
   if (job.salaryMin !== undefined && job.salaryMax !== undefined) {
-    return `${formatBRL(job.salaryMin)} â€“ ${formatBRL(job.salaryMax)}`;
+    return `${formatBRL(job.salaryMin)} – ${formatBRL(job.salaryMax)}`;
   }
-  return job.salary || "Faixa nÃ£o informada";
+  return job.salary || "Faixa não informada";
 }
 function JobCard({
   job,
@@ -105,7 +105,7 @@ function JobCard({
             <span />
           </span>
           <span>
-            <b>{match}% compatÃ­vel</b>
+            <b>{match}% compatível</b>
             <small>com seu perfil</small>
           </span>
         </span>
@@ -126,8 +126,8 @@ function JobCard({
             <Button
               variant="secondary"
               className="icon-action"
-              title="NÃ£o tenho interesse"
-              aria-label="NÃ£o tenho interesse"
+              title="Não tenho interesse"
+              aria-label="Não tenho interesse"
               onClick={() => onRespond("skip")}
             >
               <X size={17} />
@@ -155,9 +155,9 @@ export function JobDetailPage() {
   if (!foundJob || !user) {
     return (
       <div className="empty-state">
-        <h3>Esta vaga nÃ£o estÃ¡ mais disponÃ­vel</h3>
+        <h3>Esta vaga não está mais disponível</h3>
         <Button onClick={() => navigate("/opportunities")}>
-          Voltar Ã s oportunidades
+          Voltar às oportunidades
         </Button>
       </div>
     );
@@ -173,7 +173,7 @@ export function JobDetailPage() {
     try {
       await toggleSaved(job.id);
     } catch (requestError) {
-      setActionError(requestError instanceof Error ? requestError.message : "NÃƒÂ£o foi possÃ­vel atualizar a vaga salva.");
+      setActionError(requestError instanceof Error ? requestError.message : "Não foi possível atualizar a vaga salva.");
     }
   }
   const interest = data.interests.find(
@@ -194,7 +194,7 @@ export function JobDetailPage() {
   return (
     <>
       <button className="back-link" onClick={() => navigate(-1)}>
-        <ArrowLeft size={16} /> Voltar Ã s oportunidades
+        <ArrowLeft size={16} /> Voltar às oportunidades
       </button>
       <article className="card job-detail-card" style={{ fontFamily: job.companyFontFamily || undefined }}>
         {(job.bannerUrl || job.bannerColor) && (
@@ -210,7 +210,7 @@ export function JobDetailPage() {
             <span className="eyebrow">{job.company}</span>
             <h1>{job.title}</h1>
             <p>
-              {job.area} Â· {job.level}
+              {job.area} · {job.level}
             </p>
           </div>
           <button
@@ -244,7 +244,7 @@ export function JobDetailPage() {
             </span>
             <div>
               <b>{compatibility.score}% de compatibilidade</b>
-              <small>Dados ausentes contam como neutros (50%) atÃ© vocÃª completar o perfil. Cobertura atual: {compatibility.coverage}%.</small>
+              <small>Dados ausentes contam como neutros (50%) até você completar o perfil. Cobertura atual: {compatibility.coverage}%.</small>
             </div>
           </div>
           <div className="compatibility-factors">
@@ -271,12 +271,12 @@ export function JobDetailPage() {
           )}
           {!job.salaryConfidential && compatibility.salary.score !== null && compatibility.salary.score > 0 && (
             <p className="salary-overlap-note">
-              Faixa compatÃ­vel: {formatBRL(compatibility.salary.min)} â€“ {formatBRL(compatibility.salary.max)}.
+              Faixa compatível: {formatBRL(compatibility.salary.min)} – {formatBRL(compatibility.salary.max)}.
             </p>
           )}
           <small className="simulation-note">
-            Pesos: habilidades 35%, experiÃªncia 25%, formaÃ§Ã£o 15%, salÃ¡rio 15% e preferÃªncias 10%.
-            Um Match exige interesse mÃºtuo e pelo menos 50% de compatibilidade.
+            Pesos: habilidades 35%, experiência 25%, formação 15%, salário 15% e preferências 10%.
+            Um Match exige interesse mútuo e pelo menos 50% de compatibilidade.
           </small>
         </div>}
         <section className="job-detail-section">
@@ -284,7 +284,7 @@ export function JobDetailPage() {
           <p>{job.description}</p>
         </section>
         <section className="job-detail-section">
-          <h2>Requisitos e competÃªncias</h2>
+          <h2>Requisitos e competências</h2>
           <div className="job-tags">
             {job.requirements
               .split(/[,;\n]/)
@@ -296,12 +296,12 @@ export function JobDetailPage() {
           </div>
           {job.education && (
             <p className="detail-extra">
-              <b>FormaÃ§Ã£o:</b> {job.education}
+              <b>Formação:</b> {job.education}
             </p>
           )}
           {job.experienceYears !== undefined && (
             <p className="detail-extra">
-              <b>ExperiÃªncia:</b> a partir de {job.experienceYears} anos
+              <b>Experiência:</b> a partir de {job.experienceYears} anos
             </p>
           )}
         </section>
@@ -314,7 +314,7 @@ export function JobDetailPage() {
             </>
           ) : interest ? (
             <span className="response-pill">
-              VocÃª{" "}
+              Você{" "}
               {interest.action === "like"
                 ? "demonstrou interesse"
                 : "recusou esta vaga"}
@@ -327,7 +327,7 @@ export function JobDetailPage() {
                 disabled={savingAction}
                 onClick={() => void respondAndReturn("skip")}
               >
-                <X size={16} /> NÃ£o tenho interesse
+                <X size={16} /> Não tenho interesse
               </Button>
               <Button
                 disabled={savingAction}
@@ -357,17 +357,17 @@ export function CandidateHome() {
     <>
       <div className="welcome-banner">
         <div className="welcome-art">
-          <span className="welcome-spark spark-a">âœ¦</span>
-          <span className="welcome-spark spark-b">âœ§</span>
+          <span className="welcome-spark spark-a">✦</span>
+          <span className="welcome-spark spark-b">✧</span>
           <span className="welcome-circle circle-a" />
           <span className="welcome-circle circle-b" />
         </div>
         <div className="welcome-copy">
           <span className="welcome-kicker">
-            <Sparkles size={14} /> SEU PRÃ“XIMO CAPÃTULO
+            <Sparkles size={14} /> SEU PRÓXIMO CAPÍTULO
           </span>
           <h1>
-            OlÃ¡, {user.name.split(" ")[0]}! <span>âœ³</span>
+            Olá, {user.name.split(" ")[0]}! <span>✳</span>
           </h1>
           <p>Encontramos novas oportunidades que combinam com o seu talento.</p>
           <Link to="/profile" className="welcome-link">
@@ -386,7 +386,7 @@ export function CandidateHome() {
             <Compass size={18} />
           </span>
           <div>
-            <small>DisponÃ­veis para vocÃª</small>
+            <small>Disponíveis para você</small>
             <b>{activeJobs.length}</b>
           </div>
           <span className="stat-caption">novas vagas</span>
@@ -396,14 +396,14 @@ export function CandidateHome() {
             <Sparkles size={18} />
           </span>
           <div>
-            <small>Compatibilidade mÃ©dia</small>
+            <small>Compatibilidade média</small>
             <b>
               {activeJobs.length
                 ? Math.round(
                     activeJobs.reduce((a, j) => a + matchFor(j, user), 0) /
                       activeJobs.length,
                   )
-                : "â€”"}
+                : "—"}
               %
             </b>
           </div>
@@ -417,14 +417,14 @@ export function CandidateHome() {
             <small>Interesses enviados</small>
             <b>{likes}</b>
           </div>
-          <span className="stat-caption">atÃ© agora</span>
+          <span className="stat-caption">até agora</span>
         </div>
       </div>
       <div className="section-heading">
         <div>
-          <span className="eyebrow">FEITAS PARA VOCÃŠ</span>
+          <span className="eyebrow">FEITAS PARA VOCÊ</span>
           <h2>Oportunidades em destaque</h2>
-          <p>Vagas alinhadas ao seu perfil e ao que vocÃª busca.</p>
+          <p>Vagas alinhadas ao seu perfil e ao que você busca.</p>
         </div>
         <Link to="/opportunities" className="text-link">
           Ver todas <ArrowRight size={15} />
@@ -447,8 +447,8 @@ export function CandidateHome() {
         <div>
           <b>Um perfil completo aumenta suas chances.</b>
           <p>
-            Adicione mais habilidades e experiÃªncias para encontrar vagas ainda
-            mais compatÃ­veis.
+            Adicione mais habilidades e experiências para encontrar vagas ainda
+            mais compatíveis.
           </p>
         </div>
         <Link to="/profile">
@@ -495,7 +495,7 @@ export function OpportunitiesPage() {
   return (
     <>
       <PageHeading
-        eyebrow="SUA PRÃ“XIMA CONQUISTA"
+        eyebrow="SUA PRÓXIMA CONQUISTA"
         title="Explorar vagas"
         description="Descubra oportunidades que combinam com o seu perfil."
       />
@@ -515,14 +515,14 @@ export function OpportunitiesPage() {
         >
           <option>Todas</option>
           <option>Remoto</option>
-          <option>HÃ­brido</option>
+          <option>Híbrido</option>
           <option>Presencial</option>
         </select>
         <select
           className="filter-select"
           value={area}
           onChange={(e) => setArea(e.target.value)}
-          aria-label="Filtrar por Ã¡rea"
+          aria-label="Filtrar por área"
         >
           <option>Todas</option>
           {areas.map((item) => (
@@ -533,8 +533,8 @@ export function OpportunitiesPage() {
           className="filter-select"
           value={location}
           onChange={(e) => setLocation(e.target.value)}
-          placeholder="LocalizaÃ§Ã£o"
-          aria-label="Filtrar por localizaÃ§Ã£o"
+          placeholder="Localização"
+          aria-label="Filtrar por localização"
         />
         <input
           className="filter-select salary-filter"
@@ -542,8 +542,8 @@ export function OpportunitiesPage() {
           min="0"
           value={salaryLimit}
           onChange={(e) => setSalaryLimit(e.target.value)}
-          placeholder="SalÃ¡rio mÃ¡x."
-          aria-label="Filtrar pelo salÃ¡rio mÃ¡ximo"
+          placeholder="Salário máx."
+          aria-label="Filtrar pelo salário máximo"
         />
       </div>
       <div className="tabs">
@@ -608,13 +608,13 @@ export function SavedJobsPage() {
   const jobs = data.jobs.filter((job) => data.savedJobs.includes(job.id));
   return (
     <>
-      <PageHeading eyebrow="SUAS OPORTUNIDADES" title="Vagas salvas" description="Retome as oportunidades que vocÃª guardou para ver depois." />
+      <PageHeading eyebrow="SUAS OPORTUNIDADES" title="Vagas salvas" description="Retome as oportunidades que você guardou para ver depois." />
       <div className="opportunity-list">
         {jobs.map((job) => {
           const interest = data.interests.find((item) => item.userId === user.id && item.jobId === job.id);
           return <JobCard key={job.id} job={job} match={matchFor(job, user)} responded={interest?.action} onRespond={(action) => respond(job.id, action)} />;
         })}
-        {!jobs.length && <div className="empty-state"><span><Bookmark size={22} /></span><h3>Nenhuma vaga salva</h3><p>Use o marcador em uma oportunidade para encontrÃ¡-la aqui.</p><Link className="btn btn-primary" to="/opportunities">Explorar vagas</Link></div>}
+        {!jobs.length && <div className="empty-state"><span><Bookmark size={22} /></span><h3>Nenhuma vaga salva</h3><p>Use o marcador em uma oportunidade para encontrá-la aqui.</p><Link className="btn btn-primary" to="/opportunities">Explorar vagas</Link></div>}
       </div>
     </>
   );

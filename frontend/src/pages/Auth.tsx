@@ -294,7 +294,7 @@ export function RegisterPage() {
         go("/profile", { state: { onboarding: true } });
       }
     } catch (requestError) {
-      setError(requestError instanceof Error ? requestError.message : "NÃ£o foi possÃ­vel criar a conta. Tente novamente.");
+      setError(requestError instanceof Error ? requestError.message : "Não foi possível criar a conta. Tente novamente.");
       setCreatingAccount(false);
       submissionLock.current = false;
     }

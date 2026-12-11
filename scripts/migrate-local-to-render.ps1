@@ -30,7 +30,10 @@ if (-not $pgDump -or -not $pgRestore -or -not $psql) {
   throw 'Instale as ferramentas de linha de comando do PostgreSQL (pg_dump, pg_restore e psql) e tente novamente.'
 }
 
-$remoteConnectionInput = Read-Host 'Cole a External Database URL do Render (nÃ£o compartilhe a tela enquanto digita)'
+$remoteConnectionSecure = Read-Host -Prompt 'Cole a External Database URL do Render' -AsSecureString
+$connectionPointer = [Runtime.InteropServices.Marshal]::SecureStringToBSTR($remoteConnectionSecure)
+try { $remoteConnectionInput = [Runtime.InteropServices.Marshal]::PtrToStringBSTR($connectionPointer) }
+finally { [Runtime.InteropServices.Marshal]::ZeroFreeBSTR($connectionPointer); $remoteConnectionSecure = $null }
 $remotePassword = $null
 $remoteHost = $null
 $remotePort = $null
@@ -40,10 +43,10 @@ $remoteUser = $null
 try {
   $remoteUri = [Uri]$remoteConnectionInput
   if ($remoteUri.Scheme -notin @('postgres', 'postgresql') -or -not $remoteUri.UserInfo -or -not $remoteUri.Host) {
-    throw 'URL invÃ¡lida'
+    throw 'URL inválida'
   }
   $remoteUserInfo = $remoteUri.UserInfo.Split(':', 2)
-  if ($remoteUserInfo.Count -ne 2) { throw 'UsuÃ¡rio/senha ausente' }
+  if ($remoteUserInfo.Count -ne 2) { throw 'Usuário/senha ausente' }
   $remoteUser = [Uri]::UnescapeDataString($remoteUserInfo[0])
   $remotePassword = ConvertTo-SecureString ([Uri]::UnescapeDataString($remoteUserInfo[1])) -AsPlainText -Force
   $remoteHost = $remoteUri.Host
@@ -54,7 +57,7 @@ try {
   $remoteUserInfo = $null
 } catch {
   $remoteConnectionInput = $null
-  throw 'NÃ£o consegui interpretar a URL. Confira a External Database URL e tente novamente.'
+  throw 'Não consegui interpretar a URL. Confira a External Database URL e tente novamente.'
 }
 
 if ([string]::IsNullOrWhiteSpace($remoteHost) -or
@@ -69,34 +72,23 @@ $remotePasswordPlain = $null
 $dumpPath = Join-Path ([System.IO.Path]::GetTempPath()) ("jobkeep-local-{0}.dump" -f [guid]::NewGuid().ToString('N'))
 $localPasswordBefore = $env:PGPASSWORD
 $sslModeBefore = $env:PGSSLMODE
+$connectTimeoutBefore = $env:PGCONNECT_TIMEOUT
 
 try {
   $remotePasswordPlain = [Runtime.InteropServices.Marshal]::PtrToStringBSTR($passwordPointer)
   $env:PGPASSWORD = $remotePasswordPlain
   $env:PGSSLMODE = 'require'
 
-  Write-Host 'Verificando conexÃ£o com o Render (limite de 20 segundos)...'
-  $remoteQuery = Start-Job -ArgumentList $psql, $remoteHost, $remotePort, $remoteUser, $remoteDatabase, $remotePasswordPlain -ScriptBlock {
-    param($psqlPath, $hostName, $portNumber, $userName, $databaseName, $password)
-    $env:PGPASSWORD = $password
-    $env:PGSSLMODE = 'require'
-    & $psqlPath --no-psqlrc --tuples-only --no-align --set ON_ERROR_STOP=1 --set=connect_timeout=12 --host $hostName --port $portNumber --username $userName --dbname $databaseName --command 'SELECT COUNT(*) FROM users;'
-    if ($LASTEXITCODE -ne 0) { throw 'Falha na consulta ao Render.' }
+  Write-Host 'Verificando a conexão com o Render (timeout de 12 segundos)...'
+  $env:PGCONNECT_TIMEOUT = '12'
+  $remoteCountOutput = @(& $psql --no-psqlrc --tuples-only --no-align --set ON_ERROR_STOP=1 --host $remoteHost --port $remotePort --username $remoteUser --dbname $remoteDatabase --command 'SELECT COUNT(*) FROM users;' 2>&1)
+  $remoteExitCode = $LASTEXITCODE
+  if ($remoteExitCode -ne 0) {
+    $remoteErrorText = ($remoteCountOutput | ForEach-Object { $_.ToString() }) -join ' '
+    if ([string]::IsNullOrWhiteSpace($remoteErrorText)) { $remoteErrorText = 'psql encerrou sem informar o motivo.' }
+    throw "Falha ao consultar o banco do Render: $remoteErrorText"
   }
-  $remoteQuery | Wait-Job -Timeout 20 | Out-Null
-  if ($remoteQuery.State -eq 'Running') {
-    Stop-Job $remoteQuery
-    Remove-Job $remoteQuery -Force
-    throw 'A conexÃ£o excedeu 20 segundos. Verifique host/porta externos, rede e allowlist do banco Render.'
-  }
-  $remoteCountText = Receive-Job $remoteQuery
-  $remoteQueryFailed = $remoteQuery.State -ne 'Completed'
-  Remove-Job $remoteQuery -Force
-  if ($remoteQueryFailed) { throw 'Falha ao consultar o banco do Render. Verifique host/porta, senha e conectividade.' }
-  if ($LASTEXITCODE -ne 0) {
-    throw 'Não consegui consultar o banco do Render. Confira os dados externos e a conectividade.'
-  }
-  $remoteUserCount = [int](($remoteCountText | Out-String).Trim())
+  $remoteUserCount = [int](($remoteCountOutput | Out-String).Trim())
   if ($remoteUserCount -ne 0) {
     throw "O Render já tem $remoteUserCount usuário(s). Parei sem importar ou sobrescrever dados. Avise para definirmos como combinar os dois bancos."
   }
@@ -134,6 +126,7 @@ try {
   }
   if ($null -eq $localPasswordBefore) { Remove-Item Env:PGPASSWORD -ErrorAction SilentlyContinue } else { $env:PGPASSWORD = $localPasswordBefore }
   if ($null -eq $sslModeBefore) { Remove-Item Env:PGSSLMODE -ErrorAction SilentlyContinue } else { $env:PGSSLMODE = $sslModeBefore }
+  if ($null -eq $connectTimeoutBefore) { Remove-Item Env:PGCONNECT_TIMEOUT -ErrorAction SilentlyContinue } else { $env:PGCONNECT_TIMEOUT = $connectTimeoutBefore }
   if ($null -ne $remotePasswordPlain) { $remotePasswordPlain = $null }
   [Runtime.InteropServices.Marshal]::ZeroFreeBSTR($passwordPointer)
 }

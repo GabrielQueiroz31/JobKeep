@@ -79,7 +79,7 @@ class _HomeShellState extends State<HomeShell> {
     } on ApiException catch (error) {
       if (mounted) _message(error.message);
     } catch (_) {
-      if (mounted) _message('NÃ£o foi possÃ­vel atualizar os dados.');
+      if (mounted) _message('Não foi possível atualizar os dados.');
     }
   }
 
@@ -2542,7 +2542,7 @@ class _ProfileTabState extends State<ProfileTab> {
     } on ApiException catch (error) {
       if (mounted) _showMessage(error.message);
     } catch (_) {
-      if (mounted) _showMessage('NÃ£o foi possÃ­vel atualizar esta seÃ§Ã£o.');
+      if (mounted) _showMessage('Não foi possível atualizar esta seção.');
     } finally {
       if (mounted) setState(() => _saving = false);
     }
@@ -2559,7 +2559,7 @@ class _ProfileTabState extends State<ProfileTab> {
       context: context,
       builder: (context) => AlertDialog(
         title: Text('Excluir todos: $label?'),
-        content: const Text('Essa aÃ§Ã£o nÃ£o pode ser desfeita.'),
+        content: const Text('Essa ação não pode ser desfeita.'),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context, false),
@@ -2595,7 +2595,7 @@ class _ProfileTabState extends State<ProfileTab> {
   Future<void> _clearResumeFile() async {
     try {
       await widget.onSave({'resume': null});
-      if (mounted) _showMessage('Arquivo de currÃ­culo removido.');
+      if (mounted) _showMessage('Arquivo de currículo removido.');
     } on ApiException catch (error) {
       if (mounted) _showMessage(error.message);
     }
@@ -2614,7 +2614,7 @@ class _ProfileTabState extends State<ProfileTab> {
     final file = selection.files.single;
     final bytes = file.bytes;
     if (bytes == null || !file.name.toLowerCase().endsWith('.pdf')) {
-      _showMessage('Selecione um arquivo PDF vÃ¡lido.');
+      _showMessage('Selecione um arquivo PDF válido.');
       return;
     }
     if (bytes.length > 1500000) {
@@ -2645,7 +2645,7 @@ class _ProfileTabState extends State<ProfileTab> {
           projects.isEmpty &&
           certifications.isEmpty) {
         throw const ApiException(
-          'NÃ£o encontrei informaÃ§Ãµes no currÃ­culo. Os dados atuais foram mantidos.',
+          'Não encontrei informações no currículo. Os dados atuais foram mantidos.',
         );
       }
       final replacing = widget.user['resume'] is Map;
@@ -2685,8 +2685,8 @@ class _ProfileTabState extends State<ProfileTab> {
       if (mounted) {
         _showMessage(
           replacing
-              ? 'CurrÃ­culo substituÃ­do e perfil atualizado.'
-              : 'CurrÃ­culo analisado e perfil preenchido.',
+              ? 'Currículo substituído e perfil atualizado.'
+              : 'Currículo analisado e perfil preenchido.',
         );
       }
     } on ApiException catch (error) {
@@ -2694,7 +2694,7 @@ class _ProfileTabState extends State<ProfileTab> {
     } catch (_) {
       if (mounted) {
         _showMessage(
-          'NÃ£o foi possÃ­vel analisar o currÃ­culo. Os dados atuais foram mantidos.',
+          'Não foi possível analisar o currículo. Os dados atuais foram mantidos.',
         );
       }
     } finally {
@@ -2707,22 +2707,22 @@ class _ProfileTabState extends State<ProfileTab> {
       'experiences' => <String, String>{
         'role': 'Cargo',
         'company': 'Empresa',
-        'location': 'LocalizaÃ§Ã£o',
-        'startDate': 'InÃ­cio (YYYY-MM)',
-        'endDate': 'TÃ©rmino (YYYY-MM ou Atual)',
-        'description': 'DescriÃ§Ã£o',
+        'location': 'Localização',
+        'startDate': 'Início (YYYY-MM)',
+        'endDate': 'Término (YYYY-MM ou Atual)',
+        'description': 'Descrição',
       },
       'educationItems' => <String, String>{
-        'course': 'Curso ou formaÃ§Ã£o',
-        'institution': 'InstituiÃ§Ã£o',
-        'level': 'NÃ­vel',
-        'startDate': 'InÃ­cio (YYYY-MM)',
-        'endDate': 'ConclusÃ£o (YYYY-MM)',
+        'course': 'Curso ou formação',
+        'institution': 'Instituição',
+        'level': 'Nível',
+        'startDate': 'Início (YYYY-MM)',
+        'endDate': 'Conclusão (YYYY-MM)',
       },
       _ => <String, String>{
         'title': 'Nome do projeto',
-        'description': 'DescriÃ§Ã£o',
-        'technologies': 'Tecnologias (separadas por vÃ­rgula)',
+        'description': 'Descrição',
+        'technologies': 'Tecnologias (separadas por vírgula)',
         'url': 'Link',
       },
     };
@@ -2811,13 +2811,13 @@ class _ProfileTabState extends State<ProfileTab> {
       context: context,
       builder: (context) => AlertDialog(
         title: Text(
-          index == null ? 'Adicionar certificaÃ§Ã£o' : 'Editar certificaÃ§Ã£o',
+          index == null ? 'Adicionar certificação' : 'Editar certificação',
         ),
         content: TextField(
           controller: controller,
           autofocus: true,
           decoration: const InputDecoration(
-            labelText: 'Curso ou certificaÃ§Ã£o',
+            labelText: 'Curso ou certificação',
           ),
         ),
         actions: [
@@ -2848,7 +2848,7 @@ class _ProfileTabState extends State<ProfileTab> {
     if (value.isEmpty) return;
     final values = _strings(widget.user['skills']);
     if (values.any((item) => item.toLowerCase() == value.toLowerCase())) {
-      _showMessage('Essa habilidade jÃ¡ estÃ¡ no perfil.');
+      _showMessage('Essa habilidade já está no perfil.');
       return;
     }
     values.add(value);
