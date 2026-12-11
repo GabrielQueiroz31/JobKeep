@@ -19,6 +19,16 @@ O repositÃ³rio inclui `render.yaml` para criar a API Express e o PostgreSQL no
 7. Copie a URL final do site Vercel (ex.: `https://jobkeep.vercel.app`) para `WEB_ORIGIN` no Render e salve. Se a URL `*.vercel.app` mudar, atualize `WEB_ORIGIN` e o destino do rewrite.
 8. Teste `https://SUA-API.onrender.com/api/health` (deve retornar `status: ok` e `database: connected`), depois faÃ§a login e teste o site.
 
+### Carregar vagas e empresas de demonstracao no Render
+
+Depois de enviar o codigo atualizado ao GitHub e aguardar o deploy do Render, rode na raiz do projeto:
+
+```powershell
+.\scripts\seed-render.ps1
+```
+
+Cole a External Database URL do PostgreSQL do Render quando solicitado; a digitacao fica oculta. O script adiciona empresas e vagas sem apagar os registros existentes. Todas as contas demonstrativas usam a senha `JobKeep123!`.
+
 Para primeira publicaÃ§Ã£o, suba o repositÃ³rio ao GitHub pelo terminal (`git add .`, `git commit -m "Prepare production deployment"`, `git push`) ou pelo GitHub Desktop. No Render, autorize o acesso do GitHub Ã  conta e dÃª acesso ao repositÃ³rio JobKeep; repita na Vercel. As duas plataformas fazem deploy automÃ¡tico dos prÃ³ximos pushes na branch principal.
 
 **Mobile:** gere o app usando a URL HTTPS pÃºblica da API:
@@ -172,6 +182,11 @@ cd mobile
 flutter analyze
 flutter test
 flutter build apk --dart-define=API_BASE_URL=https://SUA-API/api/
+| **Empresa (tecnologia)** | `marcos@demo.jobkeep.local` |
+| **Empresa (saude)** | `carla@demo.jobkeep.local` |
+| **Empresa (logistica)** | `diego@demo.jobkeep.local` |
+| **Empresa (juridico)** | `beatriz@demo.jobkeep.local` |
+| **Empresa (RH)** | `paula@demo.jobkeep.local` |
 ```
 
 ### Passo 6: InformaÃ§Ãµes de Entrada

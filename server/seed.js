@@ -100,6 +100,61 @@ export async function seedDemo({ reset = false } = {}) {
         bio: "Tecnologia e design para simplificar a vida financeira das pessoas.",
       },
       {
+        name: "Marcos Lima",
+        email: "marcos@demo.jobkeep.local",
+        role: "company",
+        companyName: "Nexo Tecnologia",
+        location: "São Paulo, SP",
+        industry: "Tecnologia",
+        website: "nexotecnologia.example",
+        size: "201-500 colaboradores",
+        bio: "Produtos digitais, dados e plataformas para empresas brasileiras.",
+      },
+      {
+        name: "Carla Mendes",
+        email: "carla@demo.jobkeep.local",
+        role: "company",
+        companyName: "Viva Saúde",
+        location: "Campinas, SP",
+        industry: "Saúde",
+        website: "vivasaude.example",
+        size: "501-1.000 colaboradores",
+        bio: "Cuidado acessível e humano apoiado por equipes multidisciplinares.",
+      },
+      {
+        name: "Diego Santos",
+        email: "diego@demo.jobkeep.local",
+        role: "company",
+        companyName: "VerdeLog",
+        location: "Santos, SP",
+        industry: "Logística",
+        website: "verdelog.example",
+        size: "201-500 colaboradores",
+        bio: "Operações logísticas eficientes com foco em segurança e sustentabilidade.",
+      },
+      {
+        name: "Beatriz Rocha",
+        email: "beatriz@demo.jobkeep.local",
+        role: "company",
+        companyName: "Atlas Legal",
+        location: "São Paulo, SP",
+        industry: "Jurídico",
+        website: "atlaslegal.example",
+        size: "51-200 colaboradores",
+        bio: "Consultoria jurídica próxima, estratégica e especializada em negócios.",
+      },
+      {
+        name: "Paula Ferreira",
+        email: "paula@demo.jobkeep.local",
+        role: "company",
+        companyName: "Gente & Gestão",
+        location: "Campinas, SP",
+        industry: "Recursos Humanos",
+        website: "genteegestao.example",
+        size: "51-200 colaboradores",
+        bio: "Consultoria de recrutamento e desenvolvimento de pessoas.",
+      },
+      {
         name: "Admin JobKeep",
         email: "admin@demo.jobkeep.local",
         role: "admin",
@@ -234,12 +289,52 @@ export async function seedDemo({ reset = false } = {}) {
         title: "Customer Success Manager", area: "Atendimento e Sucesso do Cliente", location: "Remoto — Brasil", mode: "Remoto", level: "Pleno", salary: "R$ 6.000 – R$ 9.000", salaryMin: 6000, salaryMax: 9000, education: "Administração, Comunicação ou áreas correlatas", experienceYears: 3,
         description: "Ajude clientes a obter valor contínuo do produto e desenvolva estratégias de retenção.", requirements: "Customer Success, SaaS, CRM, Comunicação",
       },
+      {
+        title: "Desenvolvedor Back-end Node.js", area: "Tecnologia", location: "Remoto — Brasil", mode: "Remoto", level: "Pleno", salary: "R$ 9.000 – R$ 13.000", salaryMin: 9000, salaryMax: 13000, education: "Ciência da Computação ou experiência equivalente", experienceYears: 3,
+        description: "Desenvolva APIs seguras e escaláveis para produtos digitais usados por milhares de clientes.", requirements: "Node.js, TypeScript, PostgreSQL, APIs REST",
+      },
+      {
+        title: "Product Manager", area: "Produto", location: "São Paulo, SP", mode: "Híbrido", level: "Sênior", salary: "R$ 12.000 – R$ 17.000", salaryMin: 12000, salaryMax: 17000, education: "Administração, Tecnologia ou áreas correlatas", experienceYears: 5,
+        description: "Defina prioridades de produto junto a design, engenharia e áreas de negócio.", requirements: "Gestão de Produto, Métricas, Discovery, Scrum",
+      },
+      {
+        title: "Enfermeiro(a) de UTI", area: "Saúde", location: "Campinas, SP", mode: "Presencial", level: "Sênior", salary: "R$ 7.000 – R$ 9.500", salaryMin: 7000, salaryMax: 9500, education: "Enfermagem e COREN ativo", experienceYears: 5,
+        description: "Atue na assistência intensiva e na coordenação do cuidado em uma equipe multiprofissional.", requirements: "Enfermagem, COREN, Terapia Intensiva, Cuidados Críticos",
+      },
+      {
+        title: "Analista de Supply Chain", area: "Logística", location: "Santos, SP", mode: "Híbrido", level: "Pleno", salary: "R$ 6.000 – R$ 8.500", salaryMin: 6000, salaryMax: 8500, education: "Logística, Engenharia ou Administração", experienceYears: 3,
+        description: "Acompanhe planejamento de demanda, estoque e indicadores da cadeia de suprimentos.", requirements: "Supply Chain, Excel, Power BI, Planejamento",
+      },
+      {
+        title: "Analista de Recrutamento e Seleção", area: "Recursos Humanos", location: "Campinas, SP", mode: "Híbrido", level: "Pleno", salary: "R$ 5.500 – R$ 8.000", salaryMin: 5500, salaryMax: 8000, education: "Psicologia ou Gestão de Recursos Humanos", experienceYears: 3,
+        description: "Conduza processos seletivos de ponta a ponta e melhore a experiência de candidatos e lideranças.", requirements: "Recrutamento, Entrevista por Competências, ATS, Comunicação",
+      },
+      {
+        title: "Advogado(a) de Contratos", area: "Jurídico", location: "São Paulo, SP", mode: "Híbrido", level: "Pleno", salary: "R$ 8.500 – R$ 12.500", salaryMin: 8500, salaryMax: 12500, education: "Direito e OAB ativa", experienceYears: 4,
+        description: "Revise contratos comerciais e apoie as áreas de negócio na análise de riscos jurídicos.", requirements: "Direito Empresarial, Contratos, OAB, Negociação",
+      },
     ];
+    const companyByArea = {
+      Design: "ana@demo.jobkeep.local",
+      Finanças: "ana@demo.jobkeep.local",
+      Marketing: "ana@demo.jobkeep.local",
+      Vendas: "ana@demo.jobkeep.local",
+      Produto: "ana@demo.jobkeep.local",
+      Tecnologia: "marcos@demo.jobkeep.local",
+      "Dados e Analytics": "marcos@demo.jobkeep.local",
+      "Atendimento e Sucesso do Cliente": "marcos@demo.jobkeep.local",
+      Saúde: "carla@demo.jobkeep.local",
+      Logística: "diego@demo.jobkeep.local",
+      Engenharia: "diego@demo.jobkeep.local",
+      Jurídico: "beatriz@demo.jobkeep.local",
+      "Recursos Humanos": "paula@demo.jobkeep.local",
+    };
     const jobIds = [];
     for (const job of jobs) {
+      const companyId = users[companyByArea[job.area] || "ana@demo.jobkeep.local"];
       const existing = await client.query(
         "SELECT id FROM jobs WHERE company_id = $1 AND title = $2 AND active = TRUE LIMIT 1",
-        [users["ana@demo.jobkeep.local"], job.title],
+        [companyId, job.title],
       );
       const saved = existing.rowCount
         ? existing
@@ -250,7 +345,7 @@ export async function seedDemo({ reset = false } = {}) {
         ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, FALSE, $10, $11, $12, $13)
         RETURNING id`,
             [
-              users["ana@demo.jobkeep.local"],
+              companyId,
               job.title,
               job.area,
               job.location,
