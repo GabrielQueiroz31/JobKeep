@@ -502,11 +502,26 @@ export function ProfilePage() {
                 onSubmit={save}
                 className="profile-form"
               >
+                {candidate && (
+                  <section className={`profile-resume-prompt ${onboarding ? "profile-resume-prompt-onboarding" : ""}`}>
+                    <div className="profile-resume-icon"><FileText size={21} /></div>
+                    <div className="profile-resume-copy">
+                      <span className="profile-resume-kicker">{onboarding ? "PRIMEIRO PASSO · OPCIONAL" : "PREENCHA MAIS RÁPIDO"}</span>
+                      <h3>Comece pelo seu currículo</h3>
+                      <p>Envie um PDF para preencher seu perfil com as informações do currículo. Depois, revise e ajuste os campos se precisar.</p>
+                      <small>PDF de até 1,5 MB · Os campos continuam editáveis</small>
+                    </div>
+                    <label className={`profile-resume-action ${resumeBusy ? "disabled" : ""}`}>
+                      <FileText size={16} />
+                      <span>{resumeBusy ? "Analisando currículo…" : "Importar currículo PDF"}</span>
+                      <input type="file" accept="application/pdf,.pdf" disabled={resumeBusy} onChange={(event) => { void uploadResume(event.target.files?.[0]); event.currentTarget.value = ""; }} />
+                    </label>
+                  </section>
+                )}
                 <label className="field">
                   <span>{candidate ? "Nome completo" : "Seu nome"}</span>
                   <input name="name" defaultValue={user.name} required />
                 </label>
-                {candidate && <p className="resume-help">O PDF será enviado ao serviço de IA configurado no JobKeep para classificar e adicionar automaticamente os dados ao seu perfil.</p>}
                 {candidate ? (
                   <>
                     <label className="field">
@@ -746,10 +761,6 @@ export function ProfilePage() {
                     <Check size={16} /> Salvar alterações
                   </Button>
                 </div>
-                {candidate && <>
-                  <label className="resume-upload"><FileText size={16} /><span>Importar currículo PDF e preencher perfil<input type="file" accept="application/pdf,.pdf" disabled={resumeBusy} onChange={(event) => { void uploadResume(event.target.files?.[0]); event.currentTarget.value = ""; }} /></span></label>
-                  <p className="resume-help">O PDF será enviado ao serviço de IA configurado no JobKeep, que classifica e preenche automaticamente as seções do perfil.</p>
-                </>}
               </form>
             </section>
           ) : candidate ? (

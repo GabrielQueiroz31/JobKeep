@@ -100,7 +100,8 @@ Copy-Item .env.example .env
 | `PGUSER` | Não | `postgres` | O seu usuário do PostgreSQL. |
 | `PGPASSWORD` | **Sim** | — | A senha do usuário PostgreSQL configurado em `PGUSER`. |
 | `JWT_SECRET` | **Sim** | — | Chave aleatória usada para assinar sessões. A API **não inicia** sem ela. |
-| `API_PORT` | Não | `3001` | Porta da API. Se alterar, ajuste também o `proxy` em `frontend/vite.config.ts`. |
+| `API_PORT` | Não | `3001` | Porta da API local. |
+| `API_PROXY_TARGET` | Não | `http://localhost:3001` | Endereço da API usado pelo frontend local. Para usar o Render, defina `https://jobkeep-api.onrender.com` (as alterações afetam os dados online). |
 | `WEB_ORIGIN` | Não | `http://localhost:5173` | Origem do frontend permitida pelo CORS. |
 | `GEMINI_API_KEY` | Para importar PDF | -- | Chave privada da API usada no backend para analisar currículos. Nunca coloque esta chave no frontend. |
 | `GEMINI_MODEL` | Não | `gemini-3.5-flash-lite` | Modelo usado na extração do PDF. |
@@ -130,7 +131,7 @@ npm run db:seed
 
 ### Passo 5: Iniciar a API e o site
 
-Abra **dois terminais** na raiz do projeto e mantenha ambos abertos.
+Para desenvolver com banco local, mantenha o PostgreSQL local ativo e abra **dois terminais** na raiz do projeto.
 
 No primeiro, inicie a API:
 ```bash
@@ -145,6 +146,8 @@ Com os dois processos ativos, abra no navegador:
 http://localhost:5173
 ```
 A API fica em `http://localhost:3001`. Para conferir se ela está conectada ao banco, acesse `http://localhost:3001/api/health`, que deve responder `{"status":"ok","database":"connected"}`. Se a resposta indicar falha, confira o `PGPASSWORD` no `.env` e reinicie a API.
+
+Se você não tiver um PostgreSQL local e quiser abrir o site usando o banco do Render, defina `API_PROXY_TARGET=https://jobkeep-api.onrender.com` no `.env` e execute **somente** `npm run dev`. Isso usa as contas e vagas online; ações feitas no site local alteram os dados do Render.
 
 Para validar a compilação de produção do frontend:
 ```bash

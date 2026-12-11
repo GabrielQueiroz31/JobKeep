@@ -1352,6 +1352,91 @@ a {
 .profile-edit-card {
   padding: 21px;
 }
+.profile-resume-prompt {
+  display: grid;
+  grid-template-columns: 46px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 15px;
+  margin-bottom: 5px;
+  padding: 17px;
+  border: 1px solid #e0e6ff;
+  border-radius: 11px;
+  background: linear-gradient(112deg, #f4f7ff 0%, #faf7ff 100%);
+}
+.profile-resume-prompt-onboarding {
+  border-color: #cfdcff;
+  box-shadow: 0 5px 18px #465bb80c;
+}
+.profile-resume-icon {
+  display: grid;
+  place-items: center;
+  width: 46px;
+  height: 46px;
+  border: 1px solid #e4e7ff;
+  border-radius: 13px;
+  color: #5b55d9;
+  background: #fff;
+}
+.profile-resume-copy { min-width: 0; }
+.profile-resume-kicker {
+  color: #6c6bd0;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: .08em;
+}
+.profile-resume-copy h3 {
+  margin: 4px 0;
+  color: #26344d;
+  font: 700 15px Manrope, sans-serif;
+}
+.profile-resume-copy p {
+  margin: 0;
+  color: #687790;
+  font-size: 12px;
+  line-height: 1.5;
+}
+.profile-resume-copy small {
+  display: block;
+  margin-top: 5px;
+  color: #8793a7;
+  font-size: 11px;
+}
+.profile-resume-action {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 42px;
+  padding: 0 14px;
+  overflow: hidden;
+  border: 1px solid #315fe0;
+  border-radius: 8px;
+  color: #fff;
+  background: linear-gradient(105deg, #2563eb, #6554dc);
+  box-shadow: 0 4px 10px #315fe025;
+  cursor: pointer;
+  font-size: 12px;
+  font-weight: 700;
+  white-space: nowrap;
+  transition: transform .15s, box-shadow .15s;
+}
+.profile-resume-action:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 7px 15px #315fe033;
+}
+.profile-resume-action input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  cursor: pointer;
+}
+.profile-resume-action.disabled {
+  opacity: .65;
+  pointer-events: none;
+}
 .profile-form,
 .job-form {
   display: grid;
@@ -2246,6 +2331,20 @@ a {
   }
   .profile-edit-card {
     padding: 15px;
+  }
+  .profile-resume-prompt {
+    grid-template-columns: 40px minmax(0, 1fr);
+    gap: 11px;
+    padding: 13px;
+  }
+  .profile-resume-icon {
+    width: 40px;
+    height: 40px;
+    border-radius: 11px;
+  }
+  .profile-resume-action {
+    grid-column: 1 / -1;
+    min-height: 43px;
   }
   .company-info-grid {
     gap: 13px;
