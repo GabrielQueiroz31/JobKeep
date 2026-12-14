@@ -1,4 +1,4 @@
-import { NavLink, Outlet, useNavigate } from "react-router-dom";
+import { Link, NavLink, Outlet, useNavigate } from "react-router-dom";
 import {
   BriefcaseBusiness,
   Building2,
@@ -30,13 +30,13 @@ export function Brand({
   className?: string;
 }) {
   return (
-    <span className={`brand ${light ? "brand-light" : ""} ${className}`.trim()}>
+    <Link to="/" aria-label="JobKeep, voltar ao início" className={`brand ${light ? "brand-light" : ""} ${className}`.trim()}>
       <img
         className="brand-logo"
         src={light ? logoLight : logoDark}
         alt="JobKeep"
       />
-    </span>
+    </Link>
   );
 }
 export function AppLayout() {
@@ -88,7 +88,7 @@ export function AppLayout() {
         </div>
         <div className="side-workspace">
           <div className="workspace-icon">
-            {user.role === "company"
+            {user.role === "candidate" && user.profilePhotoUrl ? <img src={user.profilePhotoUrl} alt="" /> : user.role === "company"
               ? (user.companyName || user.name).slice(0, 1)
               : user.name.slice(0, 1)}
           </div>
@@ -161,14 +161,13 @@ export function AppLayout() {
           </div>
           <button className="account-pill" onClick={() => go("/profile")}>
             <span className="avatar">
-              {user.name
+              {user.profilePhotoUrl ? <img src={user.profilePhotoUrl} alt="" /> : user.name
                 .split(" ")
                 .map((x) => x[0])
                 .slice(0, 2)
                 .join("")}
             </span>
             <span className="account-name">{user.name}</span>
-            <ChevronDown size={15} />
           </button>
         </header>
         <main className="page-content">

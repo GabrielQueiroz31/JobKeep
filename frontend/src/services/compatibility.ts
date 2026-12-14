@@ -65,6 +65,21 @@ function objectList<T extends object>(value: unknown): T[] {
   }
 }
 
+function normalizeText(value: unknown): string {
+  return String(value ?? "")
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLocaleLowerCase("pt-BR")
+    .replace(/[^a-z0-9+#.]+/g, " ")
+    .trim();
+}
+
+function skillMatches(required: string, candidateSkill: string): boolean {
+  const requiredWords = normalizeText(required).split(/\s+/).filter(Boolean);
+  const candidateWords = new Set(normalizeText(candidateSkill).split(/\s+/).filter(Boolean));
+  return requiredWords.length > 0 && requiredWords.every((word) => candidateWords.has(word));
+}
+
 function numeric(value: unknown): number | null {
   if (value === null || value === undefined || value === "") return null;
   const parsed = typeof value === "number" ? value : Number(value);
@@ -177,11 +192,11 @@ export function calculateCompatibility(candidate: User, job: Job): Compatibility
   const recommendations: string[] = [];
   const requiredSkills = (job.requirements ?? "")
     .split(/[,;\n]/)
-    .map((item) => item.trim().toLocaleLowerCase("pt-BR"))
+    .map((item) => item.trim())
     .filter(Boolean);
-  const skills = stringList(candidate.skills).map((item) => item.toLocaleLowerCase("pt-BR"));
+  const skills = stringList(candidate.skills);
   const matchedSkills = requiredSkills.filter((required) =>
-    skills.some((skill) => skill === required || skill.includes(required) || required.includes(skill)),
+    skills.some((skill) => skillMatches(required, skill)),
   );
   const skillsScore = !requiredSkills.length
     ? 100
@@ -270,7 +285,8 @@ export function calculateCompatibility(candidate: User, job: Job): Compatibility
     { label: "Preferências de trabalho", score: preferenceScore, weight: COMPATIBILITY_WEIGHTS.preferences, note: preferenceScore === null ? "Informe modalidade e área de interesse para comparar." : "Considera modalidade, área e localização informadas." },
   ];
   const coverage = factors.reduce((sum, factor) => sum + (factor.score === null ? 0 : factor.weight), 0);
-  // Missing information is neutral in the overall weighted score and clearly marked as N/D.
-  const score = Math.round(factors.reduce((sum, factor) => sum + (factor.score === null ? 50 : factor.score) * factor.weight, 0) / 100);
+  const score = coverage === 0
+    ? 0
+    : Math.round(factors.reduce((sum, factor) => sum + (factor.score ?? 0) * factor.weight, 0) / coverage);
   return { score, coverage, factors, salary, recommendations };
 }

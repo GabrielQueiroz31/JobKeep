@@ -20,6 +20,22 @@ function list(value) {
   return value.split(/[,;\n]/).map((item) => item.trim()).filter(Boolean);
 }
 
+function normalizeText(value) {
+  return String(value ?? "")
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLocaleLowerCase("pt-BR")
+    .replace(/[^a-z0-9+#.]+/g, " ")
+    .trim();
+}
+
+function skillMatches(required, candidateSkill) {
+  const requiredNormalized = normalizeText(required);
+  const skillNormalized = normalizeText(candidateSkill);
+  return requiredNormalized === skillNormalized ||
+    requiredNormalized.split(/\s+/).every((word) => skillNormalized.split(/\s+/).includes(word));
+}
+
 function numberOrNull(value) {
   if (value === null || value === undefined || value === "") return null;
   const number = Number(value);
@@ -84,15 +100,15 @@ export function salaryCompatibility(candidate, job) {
 
 export function calculateCompatibility(candidate, job) {
   const requiredSkills = String(job.requirements ?? "")
-    .split(/[,;\n]/).map((item) => item.trim().toLocaleLowerCase("pt-BR")).filter(Boolean);
+    .split(/[,;\n]/).map((item) => item.trim()).filter(Boolean);
   const candidateSkills = list(candidate.skills)
     .filter((item) => typeof item === "string")
-    .map((item) => item.trim().toLocaleLowerCase("pt-BR"));
+    .map((item) => item.trim());
   const skillScore = !requiredSkills.length
     ? 100
     : !candidateSkills.length
       ? null
-      : Math.round(requiredSkills.filter((skill) => candidateSkills.some((candidateSkill) => candidateSkill === skill || candidateSkill.includes(skill) || skill.includes(candidateSkill))).length / requiredSkills.length * 100);
+      : Math.round(requiredSkills.filter((skill) => candidateSkills.some((candidateSkill) => skillMatches(skill, candidateSkill))).length / requiredSkills.length * 100);
 
   const requiredYears = numberOrNull(job.experienceYears ?? job.experience_years);
   const experienceTexts = yearsFromText(candidate.experience);
@@ -143,6 +159,10 @@ export function calculateCompatibility(candidate, job) {
     preferences: preferenceScore,
   };
   const coverage = Object.entries(scores).reduce((sum, [key, score]) => sum + (score === null ? 0 : COMPATIBILITY_WEIGHTS[key] * 100), 0);
-  const score = Math.round(Object.entries(scores).reduce((sum, [key, value]) => sum + (value === null ? 50 : value) * COMPATIBILITY_WEIGHTS[key], 0));
+  const score = coverage === 0 ? 0 : Math.round(
+    Object.entries(scores).reduce((sum, [key, value]) =>
+      sum + (value === null ? 0 : value) * COMPATIBILITY_WEIGHTS[key], 0,
+    ) / (coverage / 100),
+  );
   return { score, coverage, factors: scores, salary };
 }

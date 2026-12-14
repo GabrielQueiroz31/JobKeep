@@ -10,7 +10,7 @@ void main() {
       {'requirements': 'React, TypeScript'},
     );
 
-    expect(score, 88);
+    expect(score, 100);
   });
 
   test('habilidades parciais reduzem a compatibilidade proporcionalmente', () {
@@ -21,7 +21,52 @@ void main() {
       {'requirements': 'React, TypeScript'},
     );
 
-    expect(score, 70);
+    expect(score, 77);
+  });
+
+  test('habilidades ignoram acentos e evitam coincidências por substring', () {
+    final score = compatibilityScore(
+      {
+        'skills': ['Analise de Dados', 'TypeScript'],
+      },
+      {'requirements': 'Análise de Dados, JavaScript'},
+    );
+
+    expect(score, 77);
+  });
+
+  test('a cobertura só inclui critérios que podem ser avaliados', () {
+    final coverage = compatibilityCoverage(
+      {
+        'skills': ['React'],
+      },
+      {'requirements': 'React, TypeScript'},
+    );
+
+    expect(coverage, 75);
+  });
+
+  test('perfil atinge o mínimo de interesse pelos dez campos preenchidos', () {
+    final completion = profileCompletion({
+      'name': 'Ana',
+      'title': 'Designer',
+      'location': 'São Paulo',
+      'phone': '11999999999',
+      'bio': 'Designer de produto',
+      'skills': ['Figma'],
+      'experiences': [
+        {'role': 'Designer'},
+      ],
+      'educationItems': [
+        {'course': 'Design'},
+      ],
+      'workMode': 'Remoto',
+      'salaryMin': 5000,
+      'salaryMax': 8000,
+    });
+
+    expect(completion, 100);
+    expect(minimumInterestProfileCompletion, 60);
   });
 
   test(
@@ -36,7 +81,7 @@ void main() {
     },
   );
 
-  test('informações ausentes contam como neutras, como no site', () {
+  test('informações ausentes não entram na nota, como no site', () {
     final score = compatibilityScore(const {}, {
       'requirements': 'React',
       'experienceYears': 3,
@@ -48,7 +93,7 @@ void main() {
       'location': 'São Paulo',
     });
 
-    expect(score, 50);
+    expect(score, 0);
   });
 
   test('pretensões salariais antigas em texto continuam compatíveis', () {

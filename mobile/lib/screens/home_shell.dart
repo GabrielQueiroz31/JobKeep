@@ -201,6 +201,7 @@ class _HomeShellState extends State<HomeShell> {
               interests: _list('interests'),
               savedJobIds: savedJobIds,
               onRefresh: widget.onRefresh,
+              onCompleteProfile: () => setState(() => _index = 4),
               onRespond: (jobId, action) => _run(() async {
                 await widget.api.put('/jobs/$jobId/interest', {
                   'action': action,
@@ -215,8 +216,12 @@ class _HomeShellState extends State<HomeShell> {
               }),
             ),
             SavedJobsTab(
+              user: userData,
               jobs: jobs.where((job) => savedJobIds.contains(job.id)).toList(),
               savedJobIds: savedJobIds,
+              canShowInterest:
+                  profileCompletion(userData) >=
+                  minimumInterestProfileCompletion,
               onRespond: (jobId, action) => _run(() async {
                 await widget.api.put('/jobs/$jobId/interest', {
                   'action': action,
@@ -326,7 +331,7 @@ class _HomeShellState extends State<HomeShell> {
     return Scaffold(
       appBar: AppBar(
         titleSpacing: 20,
-        title: const _BrandTitle(),
+        title: _BrandTitle(onTap: () => setState(() => _index = 0)),
         actions: [
           IconButton(
             tooltip: 'Atualizar dados',
@@ -377,10 +382,17 @@ class _HomeShellState extends State<HomeShell> {
               child: CircleAvatar(
                 radius: 17,
                 backgroundColor: const Color(0xFFE9E9FF),
-                child: Text(
-                  _user.name.characters.first.toUpperCase(),
-                  style: const TextStyle(color: Color(0xFF6036D9)),
-                ),
+                backgroundImage: _user.profilePhotoUrl.startsWith('data:image/')
+                    ? MemoryImage(
+                        base64Decode(_user.profilePhotoUrl.split(',').last),
+                      )
+                    : null,
+                child: _user.profilePhotoUrl.isEmpty
+                    ? Text(
+                        _user.name.characters.first.toUpperCase(),
+                        style: const TextStyle(color: Color(0xFF6036D9)),
+                      )
+                    : null,
               ),
             ),
           ),
@@ -443,20 +455,21 @@ class _HomeShellState extends State<HomeShell> {
 }
 
 class _BrandTitle extends StatelessWidget {
-  const _BrandTitle();
+  const _BrandTitle({required this.onTap});
+
+  final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Image.asset(
-          'assets/jobkeep-logo.png',
-          width: 126,
-          height: 30,
-          fit: BoxFit.contain,
-        ),
-      ],
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(8),
+      child: Image.asset(
+        'assets/jobkeep-logo.png',
+        width: 126,
+        height: 30,
+        fit: BoxFit.contain,
+      ),
     );
   }
 }
@@ -468,6 +481,7 @@ class CandidateJobsTab extends StatefulWidget {
     required this.interests,
     required this.savedJobIds,
     required this.onRefresh,
+    required this.onCompleteProfile,
     required this.onRespond,
     required this.onToggleSaved,
     super.key,
@@ -478,6 +492,7 @@ class CandidateJobsTab extends StatefulWidget {
   final List<JsonMap> interests;
   final Set<String> savedJobIds;
   final Future<void> Function() onRefresh;
+  final VoidCallback onCompleteProfile;
   final Future<void> Function(String jobId, String action) onRespond;
   final Future<void> Function(String jobId, bool saved) onToggleSaved;
 
@@ -503,6 +518,17 @@ class _CandidateJobsTabState extends State<CandidateJobsTab> {
 
   Future<void> _respond(String jobId, String action) async {
     if (_responding) return;
+    if (action == 'like' &&
+        profileCompletion(widget.user) < minimumInterestProfileCompletion) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'Complete pelo menos 60% do perfil para demonstrar interesse.',
+          ),
+        ),
+      );
+      return;
+    }
     final direction = action == 'like' ? 1.0 : -1.0;
     final width = MediaQuery.sizeOf(context).width;
     setState(() {
@@ -562,6 +588,7 @@ class _CandidateJobsTabState extends State<CandidateJobsTab> {
 
   @override
   Widget build(BuildContext context) {
+    final completion = profileCompletion(widget.user);
     final responded = widget.interests
         .map((item) => stringValue(item['jobId']))
         .toSet();
@@ -671,6 +698,28 @@ class _CandidateJobsTabState extends State<CandidateJobsTab> {
             }),
           ),
           const SizedBox(height: 12),
+          if (completion < minimumInterestProfileCompletion)
+            Card(
+              color: const Color(0xFFF1EDFF),
+              child: ListTile(
+                leading: const Icon(
+                  Icons.person_outline,
+                  color: Color(0xFF6036D9),
+                ),
+                title: const Text(
+                  'Complete seu perfil para demonstrar interesse',
+                ),
+                subtitle: Text(
+                  'Seu perfil está com $completion%. O mínimo é 60%.',
+                ),
+                trailing: TextButton(
+                  onPressed: widget.onCompleteProfile,
+                  child: const Text('Ver perfil'),
+                ),
+              ),
+            ),
+          if (completion < minimumInterestProfileCompletion)
+            const SizedBox(height: 8),
           if (_showResponses)
             ...widget.interests
                 .where((i) => responded.contains(stringValue(i['jobId'])))
@@ -704,162 +753,164 @@ class _CandidateJobsTabState extends State<CandidateJobsTab> {
             )
           else ...[
             Text(
-                'Deslize o cartão para escolher. Sua compatibilidade aparece em cada vaga.',
-                style: TextStyle(
-                  color: Theme.of(context).colorScheme.onSurfaceVariant,
-                ),
+              'Deslize o cartão para escolher. Sua compatibilidade aparece em cada vaga.',
+              style: TextStyle(
+                color: Theme.of(context).colorScheme.onSurfaceVariant,
               ),
-              const SizedBox(height: 12),
-              GestureDetector(
-                onHorizontalDragUpdate: _dragUpdate,
-                onHorizontalDragEnd: (details) =>
-                    _dragEnd(details, available.first),
-                child: Stack(
-                  clipBehavior: Clip.none,
-                  children: [
-                    if (available.length > 1)
-                      Transform.translate(
-                        offset: const Offset(0, 12),
-                        child: Transform.scale(
-                          scale: .96,
-                          child: IgnorePointer(
-                            child: _JobCard(
-                              key: ValueKey('next-${available[1].id}'),
-                              job: available[1],
-                              compatibility: compatibilityScore(
-                                widget.user,
-                                available[1].data,
-                              ),
-                              saved: widget.savedJobIds.contains(
-                                available[1].id,
-                              ),
-                              cardStyle: true,
-                              onToggleSaved: () {},
-                              onLike: () {},
-                              onSkip: () {},
+            ),
+            const SizedBox(height: 12),
+            GestureDetector(
+              onHorizontalDragUpdate: _dragUpdate,
+              onHorizontalDragEnd: (details) =>
+                  _dragEnd(details, available.first),
+              child: Stack(
+                clipBehavior: Clip.none,
+                children: [
+                  if (available.length > 1)
+                    Transform.translate(
+                      offset: const Offset(0, 12),
+                      child: Transform.scale(
+                        scale: .96,
+                        child: IgnorePointer(
+                          child: _JobCard(
+                            key: ValueKey('next-${available[1].id}'),
+                            job: available[1],
+                            compatibility: compatibilityScore(
+                              widget.user,
+                              available[1].data,
                             ),
+                            saved: widget.savedJobIds.contains(available[1].id),
+                            cardStyle: true,
+                            canShowInterest:
+                                completion >= minimumInterestProfileCompletion,
+                            onToggleSaved: () {},
+                            onLike: () {},
+                            onSkip: () {},
                           ),
                         ),
                       ),
-                    AnimatedContainer(
-                      duration: _isSettling
-                          ? const Duration(milliseconds: 220)
-                          : Duration.zero,
-                      curve: Curves.easeOutCubic,
-                      transform: Matrix4.identity()
-                        ..translateByDouble(_dragOffset.dx, 0, 0, 1)
-                        ..rotateZ((_dragOffset.dx / 900).clamp(-.14, .14)),
-                      transformAlignment: Alignment.center,
-                      child: _JobCard(
-                        key: ValueKey(available.first.id),
-                        job: available.first,
-                        compatibility: compatibilityScore(
-                          widget.user,
-                          available.first.data,
-                        ),
-                        saved: widget.savedJobIds.contains(available.first.id),
-                        cardStyle: true,
-                        onToggleSaved: () => widget.onToggleSaved(
-                          available.first.id,
-                          widget.savedJobIds.contains(available.first.id),
-                        ),
-                        onLike: () => _respond(available.first.id, 'like'),
-                        onSkip: () => _respond(available.first.id, 'skip'),
-                      ),
                     ),
-                    if (_dragOffset.dx.abs() > 8)
-                      Positioned(
-                        top: 28,
-                        left: _dragOffset.dx > 0 ? 22 : null,
-                        right: _dragOffset.dx < 0 ? 22 : null,
-                        child: IgnorePointer(
-                          child: AnimatedOpacity(
-                            duration: const Duration(milliseconds: 70),
-                            opacity: (_dragOffset.dx.abs() / 110).clamp(0, .92),
-                            child: Transform.rotate(
-                              angle: _dragOffset.dx > 0 ? -.16 : .16,
-                              child: Container(
-                                padding: const EdgeInsets.all(9),
-                                decoration: BoxDecoration(
-                                  color: Colors.white.withValues(alpha: .94),
-                                  border: Border.all(
-                                    color: _dragOffset.dx > 0
-                                        ? const Color(0xFF25B77A)
-                                        : const Color(0xFFE84C68),
-                                    width: 3,
-                                  ),
-                                  borderRadius: BorderRadius.circular(14),
-                                  boxShadow: const [
-                                    BoxShadow(
-                                      color: Color(0x22000000),
-                                      blurRadius: 8,
-                                      offset: Offset(0, 3),
-                                    ),
-                                  ],
-                                ),
-                                child: Icon(
-                                  _dragOffset.dx > 0
-                                      ? Icons.favorite_rounded
-                                      : Icons.close_rounded,
-                                  size: 40,
+                  AnimatedContainer(
+                    duration: _isSettling
+                        ? const Duration(milliseconds: 220)
+                        : Duration.zero,
+                    curve: Curves.easeOutCubic,
+                    transform: Matrix4.identity()
+                      ..translateByDouble(_dragOffset.dx, 0, 0, 1)
+                      ..rotateZ((_dragOffset.dx / 900).clamp(-.14, .14)),
+                    transformAlignment: Alignment.center,
+                    child: _JobCard(
+                      key: ValueKey(available.first.id),
+                      job: available.first,
+                      compatibility: compatibilityScore(
+                        widget.user,
+                        available.first.data,
+                      ),
+                      saved: widget.savedJobIds.contains(available.first.id),
+                      cardStyle: true,
+                      canShowInterest:
+                          completion >= minimumInterestProfileCompletion,
+                      onToggleSaved: () => widget.onToggleSaved(
+                        available.first.id,
+                        widget.savedJobIds.contains(available.first.id),
+                      ),
+                      onLike: () => _respond(available.first.id, 'like'),
+                      onSkip: () => _respond(available.first.id, 'skip'),
+                    ),
+                  ),
+                  if (_dragOffset.dx.abs() > 8)
+                    Positioned(
+                      top: 28,
+                      left: _dragOffset.dx > 0 ? 22 : null,
+                      right: _dragOffset.dx < 0 ? 22 : null,
+                      child: IgnorePointer(
+                        child: AnimatedOpacity(
+                          duration: const Duration(milliseconds: 70),
+                          opacity: (_dragOffset.dx.abs() / 110).clamp(0, .92),
+                          child: Transform.rotate(
+                            angle: _dragOffset.dx > 0 ? -.16 : .16,
+                            child: Container(
+                              padding: const EdgeInsets.all(9),
+                              decoration: BoxDecoration(
+                                color: Colors.white.withValues(alpha: .94),
+                                border: Border.all(
                                   color: _dragOffset.dx > 0
                                       ? const Color(0xFF25B77A)
                                       : const Color(0xFFE84C68),
+                                  width: 3,
                                 ),
+                                borderRadius: BorderRadius.circular(14),
+                                boxShadow: const [
+                                  BoxShadow(
+                                    color: Color(0x22000000),
+                                    blurRadius: 8,
+                                    offset: Offset(0, 3),
+                                  ),
+                                ],
+                              ),
+                              child: Icon(
+                                _dragOffset.dx > 0
+                                    ? Icons.favorite_rounded
+                                    : Icons.close_rounded,
+                                size: 40,
+                                color: _dragOffset.dx > 0
+                                    ? const Color(0xFF25B77A)
+                                    : const Color(0xFFE84C68),
                               ),
                             ),
                           ),
                         ),
                       ),
-                  ],
-                ),
-              ),
-              const SizedBox(height: 14),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  _SwipeActionButton(
-                    icon: Icons.close_rounded,
-                    color: const Color(0xFFE84C68),
-                    label: 'Recusar',
-                    onPressed: () => _respond(available.first.id, 'skip'),
-                  ),
-                  const SizedBox(width: 22),
-                  _SwipeActionButton(
-                    icon: Icons.star_rounded,
-                    color: const Color(0xFF36A5E8),
-                    label: 'Salvar',
-                    onPressed: () => widget.onToggleSaved(
-                      available.first.id,
-                      widget.savedJobIds.contains(available.first.id),
                     ),
-                  ),
-                  const SizedBox(width: 22),
-                  _SwipeActionButton(
-                    icon: Icons.favorite_rounded,
-                    color: const Color(0xFF35C98A),
-                    label: 'Interesse',
-                    onPressed: () => _respond(available.first.id, 'like'),
-                  ),
                 ],
               ),
-              if (available.length > 1)
-                Padding(
-                  padding: const EdgeInsets.only(top: 8),
-                  child: Text(
-                    '${available.length} oportunidades · ordenadas por compatibilidade',
-                    textAlign: TextAlign.center,
-                    style: TextStyle(
-                      color: Theme.of(context).colorScheme.onSurfaceVariant,
-                    ),
+            ),
+            const SizedBox(height: 14),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                _SwipeActionButton(
+                  icon: Icons.close_rounded,
+                  color: const Color(0xFFE84C68),
+                  label: 'Recusar',
+                  onPressed: () => _respond(available.first.id, 'skip'),
+                ),
+                const SizedBox(width: 22),
+                _SwipeActionButton(
+                  icon: Icons.star_rounded,
+                  color: const Color(0xFF36A5E8),
+                  label: 'Salvar',
+                  onPressed: () => widget.onToggleSaved(
+                    available.first.id,
+                    widget.savedJobIds.contains(available.first.id),
                   ),
                 ),
-              TextButton.icon(
-                onPressed: () =>
-                    _showJobDetails(context, widget.user, available.first),
-                icon: const Icon(Icons.info_outline),
-                label: const Text('Ver detalhes e compatibilidade'),
+                const SizedBox(width: 22),
+                _SwipeActionButton(
+                  icon: Icons.favorite_rounded,
+                  color: const Color(0xFF35C98A),
+                  label: 'Interesse',
+                  onPressed: () => _respond(available.first.id, 'like'),
+                ),
+              ],
+            ),
+            if (available.length > 1)
+              Padding(
+                padding: const EdgeInsets.only(top: 8),
+                child: Text(
+                  '${available.length} oportunidades · ordenadas por compatibilidade',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    color: Theme.of(context).colorScheme.onSurfaceVariant,
+                  ),
+                ),
               ),
+            TextButton.icon(
+              onPressed: () =>
+                  _showJobDetails(context, widget.user, available.first),
+              icon: const Icon(Icons.info_outline),
+              label: const Text('Ver detalhes e compatibilidade'),
+            ),
           ],
         ],
       ),
@@ -888,12 +939,28 @@ void _showJobDetails(BuildContext context, JsonMap user, JobKeepJob job) {
               ),
               Text('${job.company} · ${job.area} · ${job.level}'),
               const SizedBox(height: 12),
+              if (profileCompletion(user) < minimumInterestProfileCompletion)
+                Card(
+                  color: const Color(0xFFF1EDFF),
+                  child: Padding(
+                    padding: const EdgeInsets.all(14),
+                    child: Text(
+                      'Complete pelo menos 60% do perfil para demonstrar interesse. Seu perfil está com ${profileCompletion(user)}%.',
+                    ),
+                  ),
+                ),
+              if (profileCompletion(user) < minimumInterestProfileCompletion)
+                const SizedBox(height: 12),
               Text(
                 '$score% compatível',
                 style: const TextStyle(
                   color: Color(0xFF6036D9),
                   fontWeight: FontWeight.bold,
                 ),
+              ),
+              Text(
+                'Habilidades 35% · experiência 25% · formação 15% · salário 15% · preferências 10%. Cobertura avaliada: ${compatibilityCoverage(user, job.data)}%. Dados ausentes não entram na nota.',
+                style: Theme.of(context).textTheme.bodySmall,
               ),
               const SizedBox(height: 12),
               Text(job.description),
@@ -920,17 +987,21 @@ void _showJobDetails(BuildContext context, JsonMap user, JobKeepJob job) {
 
 class SavedJobsTab extends StatelessWidget {
   const SavedJobsTab({
+    required this.user,
     required this.jobs,
     required this.savedJobIds,
     required this.onRespond,
     required this.onToggleSaved,
+    required this.canShowInterest,
     super.key,
   });
 
+  final JsonMap user;
   final List<JobKeepJob> jobs;
   final Set<String> savedJobIds;
   final Future<void> Function(String jobId, String action) onRespond;
   final Future<void> Function(String jobId, bool saved) onToggleSaved;
+  final bool canShowInterest;
 
   @override
   Widget build(BuildContext context) => ListView(
@@ -947,6 +1018,16 @@ class SavedJobsTab extends StatelessWidget {
         'Guarde oportunidades para consultar quando quiser.',
         style: TextStyle(color: Color(0xFF65738A)),
       ),
+      if (!canShowInterest) ...[
+        const SizedBox(height: 12),
+        const Card(
+          color: Color(0xFFF1EDFF),
+          child: Padding(
+            padding: EdgeInsets.all(14),
+            child: Text('Complete pelo menos 60% do perfil para demonstrar interesse em uma vaga.'),
+          ),
+        ),
+      ],
       const SizedBox(height: 18),
       if (jobs.isEmpty)
         const _EmptyCard(
@@ -961,11 +1042,11 @@ class SavedJobsTab extends StatelessWidget {
             padding: const EdgeInsets.only(bottom: 14),
             child: _JobCard(
               job: job,
-              compatibility: 0,
-              showCompatibility: false,
+              compatibility: compatibilityScore(user, job.data),
               saved: saved,
               onToggleSaved: () => onToggleSaved(job.id, saved),
               onLike: () => onRespond(job.id, 'like'),
+              canShowInterest: canShowInterest,
               onSkip: () => onRespond(job.id, 'skip'),
             ),
           );
@@ -982,16 +1063,16 @@ class _JobCard extends StatelessWidget {
     required this.onToggleSaved,
     required this.onLike,
     required this.onSkip,
-    this.showCompatibility = true,
     this.cardStyle = false,
+    this.canShowInterest = true,
     super.key,
   });
 
   final JobKeepJob job;
   final int compatibility;
   final bool saved;
-  final bool showCompatibility;
   final bool cardStyle;
+  final bool canShowInterest;
   final VoidCallback onToggleSaved;
   final VoidCallback onLike;
   final VoidCallback onSkip;
@@ -1072,7 +1153,7 @@ class _JobCard extends StatelessWidget {
                         color: saved ? const Color(0xFF6036D9) : null,
                       ),
                     ),
-                  if (showCompatibility && !cardStyle)
+                  if (!cardStyle)
                     Container(
                       padding: const EdgeInsets.symmetric(
                         horizontal: 9,
@@ -1092,7 +1173,7 @@ class _JobCard extends StatelessWidget {
                     ),
                 ],
               ),
-              if (showCompatibility && cardStyle) ...[
+              if (cardStyle) ...[
                 const SizedBox(height: 12),
                 Row(
                   children: [
@@ -1157,7 +1238,7 @@ class _JobCard extends StatelessWidget {
                     const SizedBox(width: 10),
                     Expanded(
                       child: FilledButton.icon(
-                        onPressed: onLike,
+                        onPressed: canShowInterest ? onLike : null,
                         icon: const Icon(Icons.favorite_border),
                         label: const Text('Tenho interesse'),
                       ),
@@ -2318,6 +2399,7 @@ class _ProfileTabState extends State<ProfileTab> {
   late final TextEditingController _preferredAreas;
   late String _workMode;
   late String _companyLogoDataUrl;
+  late String _profilePhotoDataUrl;
   bool _saving = false;
   bool _analyzingResume = false;
   late bool _showOnboarding;
@@ -2353,6 +2435,7 @@ class _ProfileTabState extends State<ProfileTab> {
       ),
     );
     _companyLogoDataUrl = stringValue(widget.user['companyLogoUrl']);
+    _profilePhotoDataUrl = stringValue(widget.user['profilePhotoUrl']);
     _salaryMin = TextEditingController(
       text: stringValue(widget.user['salaryMin']),
     );
@@ -2394,6 +2477,7 @@ class _ProfileTabState extends State<ProfileTab> {
       'system-ui, sans-serif',
     );
     _companyLogoDataUrl = stringValue(widget.user['companyLogoUrl']);
+    _profilePhotoDataUrl = stringValue(widget.user['profilePhotoUrl']);
     _salaryMin.text = stringValue(widget.user['salaryMin']);
     _salaryMax.text = stringValue(widget.user['salaryMax']);
     _experience.text = stringValue(widget.user['experience']);
@@ -2590,6 +2674,35 @@ class _ProfileTabState extends State<ProfileTab> {
     } finally {
       if (mounted) setState(() => _saving = false);
     }
+  }
+
+  Future<void> _pickProfilePhoto() async {
+    final selection = await FilePicker.pickFiles(
+      type: FileType.image,
+      withData: true,
+    );
+    if (selection == null || selection.files.isEmpty) return;
+    final file = selection.files.single;
+    final bytes = file.bytes;
+    const mimeTypes = {
+      'png': 'image/png',
+      'jpg': 'image/jpeg',
+      'jpeg': 'image/jpeg',
+      'webp': 'image/webp',
+    };
+    final mimeType = mimeTypes[(file.extension ?? '').toLowerCase()];
+    if (bytes == null || mimeType == null || bytes.length > 1024 * 1024) {
+      _showMessage('Escolha uma foto PNG, JPG ou WebP de até 1 MB.');
+      return;
+    }
+    final dataUrl = 'data:$mimeType;base64,${base64Encode(bytes)}';
+    setState(() => _profilePhotoDataUrl = dataUrl);
+    await _saveProfileData({'profilePhotoUrl': dataUrl});
+  }
+
+  Future<void> _removeProfilePhoto() async {
+    setState(() => _profilePhotoDataUrl = '');
+    await _saveProfileData({'profilePhotoUrl': null});
   }
 
   Future<void> _clearResumeFile() async {
@@ -2816,9 +2929,7 @@ class _ProfileTabState extends State<ProfileTab> {
         content: TextField(
           controller: controller,
           autofocus: true,
-          decoration: const InputDecoration(
-            labelText: 'Curso ou certificação',
-          ),
+          decoration: const InputDecoration(labelText: 'Curso ou certificação'),
         ),
         actions: [
           TextButton(
@@ -2937,6 +3048,49 @@ class _ProfileTabState extends State<ProfileTab> {
     ),
   );
 
+  Widget _profileCompletionCard() {
+    final completion = profileCompletion(widget.user);
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                const Text('Perfil profissional'),
+                Text(
+                  '$completion%',
+                  style: const TextStyle(
+                    fontWeight: FontWeight.w800,
+                    color: Color(0xFF6036D9),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 9),
+            ClipRRect(
+              borderRadius: BorderRadius.circular(8),
+              child: LinearProgressIndicator(
+                value: completion / 100,
+                minHeight: 8,
+                backgroundColor: const Color(0xFFE9E8F1),
+                color: const Color(0xFF6036D9),
+              ),
+            ),
+            const SizedBox(height: 8),
+            Text(
+              completion >= minimumInterestProfileCompletion
+                  ? 'Você já pode demonstrar interesse nas vagas.'
+                  : 'Complete mais informações até chegar a 60% para demonstrar interesse.',
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   Widget _resumeCard() {
     final resume = widget.user['resume'];
     final hasResume = resume is Map;
@@ -2944,21 +3098,67 @@ class _ProfileTabState extends State<ProfileTab> {
         ? stringValue(resume['name'], 'Currículo PDF')
         : '';
     return Card(
+      color: const Color(0xFFF6F7FF),
       child: Padding(
         padding: const EdgeInsets.all(16),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Text(
-              'Currículo',
-              style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700),
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const CircleAvatar(
+                  backgroundColor: Color(0xFFE9E9FF),
+                  foregroundColor: Color(0xFF6036D9),
+                  child: Icon(Icons.description_outlined),
+                ),
+                const SizedBox(width: 12),
+                const Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'COMECE POR AQUI',
+                        style: TextStyle(
+                          fontSize: 11,
+                          letterSpacing: 1,
+                          fontWeight: FontWeight.w800,
+                          color: Color(0xFF6036D9),
+                        ),
+                      ),
+                      SizedBox(height: 4),
+                      Text(
+                        'Complete seu perfil com seu currículo',
+                        style: TextStyle(
+                          fontSize: 17,
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
+                      SizedBox(height: 6),
+                      Text(
+                        'Envie seu PDF e a IA do JobKeep extrai as informações para preencher seu perfil. Depois, revise e edite os dados.',
+                      ),
+                    ],
+                  ),
+                ),
+              ],
             ),
-            const SizedBox(height: 6),
-            Text(
-              hasResume
-                  ? filename
-                  : 'Envie um PDF para preencher seu perfil automaticamente.',
-            ),
+            if (hasResume) ...[
+              const SizedBox(height: 12),
+              ListTile(
+                contentPadding: EdgeInsets.zero,
+                leading: const Icon(
+                  Icons.picture_as_pdf_outlined,
+                  color: Color(0xFF6036D9),
+                ),
+                title: Text(
+                  filename,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+                subtitle: const Text('Currículo enviado'),
+              ),
+            ],
             const SizedBox(height: 12),
             SizedBox(
               width: double.infinity,
@@ -2975,8 +3175,8 @@ class _ProfileTabState extends State<ProfileTab> {
                   _analyzingResume
                       ? 'Analisando currículo...'
                       : hasResume
-                      ? 'Trocar currículo e substituir dados'
-                      : 'Selecionar currículo PDF',
+                      ? 'Enviar outro currículo PDF'
+                      : 'Enviar currículo PDF',
                 ),
               ),
             ),
@@ -2992,7 +3192,7 @@ class _ProfileTabState extends State<ProfileTab> {
                 ),
               ),
             Text(
-              'O arquivo é enviado ao serviço de análise configurado no JobKeep para extrair os dados do perfil.',
+              'PDF de até 1,5 MB. As informações preenchidas continuam editáveis.',
               style: TextStyle(
                 fontSize: 12,
                 color: Theme.of(context).colorScheme.onSurfaceVariant,
@@ -3192,6 +3392,12 @@ class _ProfileTabState extends State<ProfileTab> {
             ),
           ),
         if (_showOnboarding) const SizedBox(height: 12),
+        if (!_company) ...[
+          _resumeCard(),
+          const SizedBox(height: 12),
+          _profileCompletionCard(),
+          const SizedBox(height: 12),
+        ],
         Card(
           child: Padding(
             padding: const EdgeInsets.all(18),
@@ -3200,12 +3406,22 @@ class _ProfileTabState extends State<ProfileTab> {
                 CircleAvatar(
                   radius: 34,
                   backgroundColor: const Color(0xFFE9E9FF),
-                  backgroundImage: _companyLogoDataUrl.startsWith('data:image/')
+                  backgroundImage:
+                      (_company ? _companyLogoDataUrl : _profilePhotoDataUrl)
+                          .startsWith('data:image/')
                       ? MemoryImage(
-                          base64Decode(_companyLogoDataUrl.split(',').last),
+                          base64Decode(
+                            (_company
+                                    ? _companyLogoDataUrl
+                                    : _profilePhotoDataUrl)
+                                .split(',')
+                                .last,
+                          ),
                         )
                       : null,
-                  child: _companyLogoDataUrl.isEmpty
+                  child:
+                      (_company ? _companyLogoDataUrl : _profilePhotoDataUrl)
+                          .isEmpty
                       ? Text(
                           user.name.characters.first.toUpperCase(),
                           style: const TextStyle(
@@ -3216,6 +3432,34 @@ class _ProfileTabState extends State<ProfileTab> {
                         )
                       : null,
                 ),
+                if (!_company) ...[
+                  const SizedBox(height: 4),
+                  Wrap(
+                    alignment: WrapAlignment.center,
+                    spacing: 6,
+                    children: [
+                      TextButton.icon(
+                        onPressed: _saving ? null : _pickProfilePhoto,
+                        icon: const Icon(Icons.add_a_photo_outlined, size: 17),
+                        label: Text(
+                          _profilePhotoDataUrl.isEmpty
+                              ? 'Adicionar foto'
+                              : 'Trocar foto',
+                        ),
+                      ),
+                      if (_profilePhotoDataUrl.isNotEmpty)
+                        TextButton.icon(
+                          onPressed: _saving ? null : _removeProfilePhoto,
+                          icon: const Icon(Icons.delete_outline, size: 17),
+                          label: const Text('Remover'),
+                        ),
+                    ],
+                  ),
+                  const Text(
+                    'PNG, JPG ou WebP · até 1 MB',
+                    style: TextStyle(fontSize: 12, color: Color(0xFF65738A)),
+                  ),
+                ],
                 const SizedBox(height: 10),
                 Text(
                   user.name,
@@ -3394,8 +3638,6 @@ class _ProfileTabState extends State<ProfileTab> {
             controller: _preferredAreas,
             label: 'Áreas de interesse (separe por vírgula)',
           ),
-          const SizedBox(height: 12),
-          _resumeCard(),
           const SizedBox(height: 12),
           _skillsSection(),
           const SizedBox(height: 12),

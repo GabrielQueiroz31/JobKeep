@@ -99,12 +99,30 @@ test("todos os critérios atendidos permitem compatibilidade total e pesos somam
   assert.equal(Object.values(COMPATIBILITY_WEIGHTS).reduce((a, b) => a + b, 0), 1);
 });
 
-test("dados desconhecidos são neutros, aparecem como N/D e não eliminam todo o score", () => {
+test("dados desconhecidos aparecem como N/D e não alteram os critérios avaliáveis", () => {
   const result = calculateCompatibility({}, job());
   assert.equal(result.factors.skills, null);
   assert.equal(result.factors.salary, null);
-  assert.equal(result.score, 50);
+  assert.equal(result.score, 0);
   assert.equal(result.coverage, 0);
+});
+
+test("a nota é normalizada pela cobertura dos critérios conhecidos", () => {
+  const result = calculateCompatibility(
+    { skills: ["Java", "Git"] },
+    job({ requirements: "Java, Spring Boot, PostgreSQL, Git", experienceYears: 0, level: "Estágio", education: "", salaryMin: undefined, salaryMax: undefined, salary: "", mode: "", area: "", location: "" }),
+  );
+  assert.equal(result.factors.skills, 50);
+  assert.equal(result.coverage, 75);
+  assert.equal(result.score, 77);
+});
+
+test("skills match without accents but do not match unrelated substrings", () => {
+  const result = calculateCompatibility(
+    candidate({ skills: ["Analise de Dados", "TypeScript"] }),
+    job({ requirements: "Análise de Dados, JavaScript" }),
+  );
+  assert.equal(result.factors.skills, 50);
 });
 
 test("o limite de Match é explícito e não substitui o interesse mútuo", () => {

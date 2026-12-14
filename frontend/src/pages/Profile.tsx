@@ -17,6 +17,7 @@ import { apiRequest } from "../api";
 import type { Education, Experience } from "../types";
 import type { ResumeImportDraft } from "../types";
 import { formatBRL, formatBRLInput, parseBRLInput, parseLegacySalaryRange } from "../services/compatibility";
+import { calculateProfileCompletion } from "../services/profileCompletion";
 
 const companyFonts = [
   { label: "Arial", value: "Arial, sans-serif" },
@@ -107,9 +108,11 @@ export function ProfilePage() {
   const [error, setError] = useState("");
   const [resumeBusy, setResumeBusy] = useState(false);
   const [companyLogoPreview, setCompanyLogoPreview] = useState(user?.companyLogoUrl ?? "");
+  const [profilePhotoPreview, setProfilePhotoPreview] = useState(user?.profilePhotoUrl ?? "");
   const [companyBannerColor, setCompanyBannerColor] = useState(user?.companyBannerColor ?? "#4f46e5");
   const [companyFontFamily, setCompanyFontFamily] = useState(user?.companyFontFamily ?? "Arial, sans-serif");
   const companyLogoInput = useRef<HTMLInputElement>(null);
+  const profilePhotoInput = useRef<HTMLInputElement>(null);
   const [experienceEditor, setExperienceEditor] = useState<
     string | "new" | null
   >(null);
@@ -122,6 +125,9 @@ export function ProfilePage() {
   const currentUser = user;
   const candidate = currentUser.role === "candidate";
   const skills = currentUser.skills ?? [];
+  const profileCompletion = candidate
+    ? calculateProfileCompletion(currentUser)
+    : Math.min(100, Math.round(45 + (user.bio ? 15 : 0) + (user.website ? 10 : 0) + (user.industry ? 15 : 0)));
   const legacySalary = parseLegacySalaryRange(currentUser.salary);
   async function save(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -132,6 +138,7 @@ export function ProfilePage() {
       location: String(f.get("location")),
       phone: String(f.get("phone")),
       bio: String(f.get("bio")),
+      profilePhotoUrl: candidate ? profilePhotoPreview : currentUser.profilePhotoUrl,
     };
     if (candidate) {
       const salaryMin = parseBRLInput(f.get("salaryMin"));
@@ -414,7 +421,7 @@ export function ProfilePage() {
           <div
             className={`profile-avatar-large ${candidate ? "avatar-candidate" : "avatar-company"}`}
           >
-            {candidate ? <UserRound size={32} /> : user.companyLogoUrl ? <img src={user.companyLogoUrl} alt="Logo da empresa" /> : <Building2 size={32} />}
+            {candidate ? profilePhotoPreview ? <img src={profilePhotoPreview} alt={`Foto de ${user.name}`} /> : <UserRound size={32} /> : user.companyLogoUrl ? <img src={user.companyLogoUrl} alt="Logo da empresa" /> : <Building2 size={32} />}
           </div>
           <h2>{candidate ? user.name : user.companyName || user.name}</h2>
           <p className="profile-title">
@@ -434,33 +441,14 @@ export function ProfilePage() {
             <div>
               <span>Perfil {candidate ? "profissional" : "empresarial"}</span>
               <b>
-                {candidate
-                  ? Math.min(
-                      100,
-                      Math.round(
-                        35 +
-                          skills.length * 9 +
-                          (user.experience ? 12 : 0) +
-                          (user.education ? 8 : 0) +
-                          (user.bio ? 10 : 0),
-                      ),
-                    )
-                  : Math.min(
-                      100,
-                      Math.round(
-                        45 +
-                          (user.bio ? 15 : 0) +
-                          (user.website ? 10 : 0) +
-                          (user.industry ? 15 : 0),
-                      ),
-                    )}
+                {profileCompletion}
                 %
               </b>
             </div>
             <div className="completion-track">
               <span
                 style={{
-                  width: `${candidate ? Math.min(100, 35 + skills.length * 9 + (user.experience ? 12 : 0) + (user.education ? 8 : 0) + (user.bio ? 10 : 0)) : Math.min(100, 45 + (user.bio ? 15 : 0) + (user.website ? 10 : 0) + (user.industry ? 15 : 0))}%`,
+                  width: `${profileCompletion}%`,
                 }}
               />
             </div>
@@ -517,6 +505,28 @@ export function ProfilePage() {
                       <input type="file" accept="application/pdf,.pdf" disabled={resumeBusy} onChange={(event) => { void uploadResume(event.target.files?.[0]); event.currentTarget.value = ""; }} />
                     </label>
                   </section>
+                )}
+                {candidate && (
+                  <div className="profile-photo-editor">
+                    <div className="profile-photo-preview">{profilePhotoPreview ? <img src={profilePhotoPreview} alt="Prévia da foto de perfil" /> : <UserRound size={25} />}</div>
+                    <div><b>Foto de perfil</b><small>PNG, JPG ou WebP · até 1 MB</small></div>
+                    <Button type="button" variant="secondary" onClick={() => profilePhotoInput.current?.click()}>{profilePhotoPreview ? "Trocar foto" : "Adicionar foto"}</Button>
+                    {profilePhotoPreview && <Button type="button" variant="ghost" onClick={() => setProfilePhotoPreview("")}>Remover</Button>}
+                    <input ref={profilePhotoInput} type="file" accept="image/png,image/jpeg,image/webp" hidden onChange={(event) => {
+                      const file = event.target.files?.[0];
+                      if (!file) return;
+                      if (!/^image\/(png|jpeg|webp)$/.test(file.type) || file.size > 1024 * 1024) {
+                        setError("Escolha uma foto PNG, JPG ou WebP de até 1 MB.");
+                        event.target.value = "";
+                        return;
+                      }
+                      const reader = new FileReader();
+                      reader.onload = () => { setProfilePhotoPreview(String(reader.result ?? "")); setError(""); };
+                      reader.onerror = () => setError("Não foi possível ler a foto de perfil.");
+                      reader.readAsDataURL(file);
+                      event.target.value = "";
+                    }} />
+                  </div>
                 )}
                 <label className="field">
                   <span>{candidate ? "Nome completo" : "Seu nome"}</span>

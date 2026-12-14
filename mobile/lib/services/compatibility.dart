@@ -3,22 +3,15 @@ import 'dart:convert';
 import '../models.dart';
 
 int compatibilityScore(JsonMap candidate, JsonMap job) {
-  final requiredSkills = _stringList(
-    job['requirements'],
-  ).map((value) => value.toLowerCase()).toList();
-  final candidateSkills = _stringList(
-    candidate['skills'],
-  ).map((value) => value.toLowerCase()).toList();
+  final requiredSkills = _stringList(job['requirements']);
+  final candidateSkills = _stringList(candidate['skills']);
   final skillScore = requiredSkills.isEmpty
       ? 100
       : candidateSkills.isEmpty
       ? null
       : (requiredSkills.where((required) {
                   return candidateSkills.any(
-                    (skill) =>
-                        skill == required ||
-                        skill.contains(required) ||
-                        required.contains(skill),
+                    (skill) => _skillMatches(required, skill),
                   );
                 }).length *
                 100 /
@@ -105,13 +98,112 @@ int compatibilityScore(JsonMap candidate, JsonMap job) {
       : (preferenceScores.reduce((a, b) => a + b) / preferenceScores.length)
             .round();
 
-  return (((skillScore ?? 50) * .35) +
-          ((experienceScore ?? 50) * .25) +
-          ((educationScore ?? 50) * .15) +
-          ((salaryScore ?? 50) * .15) +
-          ((preferenceScore ?? 50) * .10))
+  final factors = <(int?, double)>[
+    (skillScore, .35),
+    (experienceScore, .25),
+    (educationScore, .15),
+    (salaryScore, .15),
+    (preferenceScore, .10),
+  ];
+  final coverage = factors
+      .where((factor) => factor.$1 != null)
+      .fold<double>(0, (sum, factor) => sum + factor.$2);
+  if (coverage == 0) return 0;
+  return (factors.fold<double>(
+            0,
+            (sum, factor) => sum + (factor.$1 ?? 0) * factor.$2,
+          ) /
+          coverage)
       .round();
 }
+
+int compatibilityCoverage(JsonMap candidate, JsonMap job) {
+  final hasRequirements = _stringList(job['requirements']).isNotEmpty;
+  final hasSkills = _stringList(candidate['skills']).isNotEmpty;
+  final hasExperience =
+      stringValue(candidate['experience']).trim().isNotEmpty ||
+      _objectList(candidate['experiences']).isNotEmpty;
+  final hasTargetExperience =
+      _number(job['experienceYears']) != null ||
+      stringValue(job['level']).trim().isNotEmpty;
+  final hasEducationRequirement = stringValue(
+    job['education'],
+  ).trim().isNotEmpty;
+  final hasEducation =
+      stringValue(candidate['education']).trim().isNotEmpty ||
+      _objectList(candidate['educationItems']).isNotEmpty;
+  final hasSalary =
+      (_number(candidate['salaryMin']) ??
+              _legacySalaryRange(candidate['salary']).min) !=
+          null &&
+      (_number(candidate['salaryMax']) ??
+              _legacySalaryRange(candidate['salary']).max) !=
+          null &&
+      (_number(job['salaryMin']) ?? _legacySalaryRange(job['salary']).min) !=
+          null &&
+      (_number(job['salaryMax']) ?? _legacySalaryRange(job['salary']).max) !=
+          null;
+  final preferencesCount =
+      (stringValue(candidate['workMode']).trim().isNotEmpty ? 1 : 0) +
+      (_stringList(candidate['preferredAreas']).isNotEmpty ? 1 : 0) +
+      (stringValue(candidate['location']).trim().isNotEmpty &&
+              stringValue(job['location']).trim().isNotEmpty &&
+              stringValue(job['mode']).toLowerCase() != 'remoto'
+          ? 1
+          : 0);
+  var coverage = 0;
+  if (!hasRequirements || hasSkills) coverage += 35;
+  if (!hasTargetExperience || hasExperience) coverage += 25;
+  if (!hasEducationRequirement || hasEducation) coverage += 15;
+  if (hasSalary) coverage += 15;
+  if (preferencesCount > 0) coverage += 10;
+  return coverage;
+}
+
+const int minimumInterestProfileCompletion = 60;
+
+int profileCompletion(JsonMap user) {
+  final hasSalary =
+      (_number(user['salaryMin']) ?? _legacySalaryRange(user['salary']).min) !=
+          null &&
+      (_number(user['salaryMax']) ?? _legacySalaryRange(user['salary']).max) !=
+          null;
+  final checks = <bool>[
+    stringValue(user['name']).trim().isNotEmpty,
+    stringValue(user['title']).trim().isNotEmpty,
+    stringValue(user['location']).trim().isNotEmpty,
+    stringValue(user['phone']).trim().isNotEmpty,
+    stringValue(user['bio']).trim().isNotEmpty,
+    _stringList(user['skills']).isNotEmpty,
+    stringValue(user['experience']).trim().isNotEmpty ||
+        _objectList(user['experiences']).isNotEmpty,
+    stringValue(user['education']).trim().isNotEmpty ||
+        _objectList(user['educationItems']).isNotEmpty,
+    stringValue(user['workMode']).trim().isNotEmpty,
+    hasSalary,
+  ];
+  return (checks.where((value) => value).length * 10);
+}
+
+bool _skillMatches(String required, String candidateSkill) {
+  final requiredWords = _normalizeText(required).split(RegExp(r'\s+'));
+  final candidateWords = _normalizeText(
+    candidateSkill,
+  ).split(RegExp(r'\s+')).toSet();
+  return requiredWords.isNotEmpty &&
+      requiredWords.every(candidateWords.contains);
+}
+
+String _normalizeText(String value) => value
+    .toLowerCase()
+    .replaceAll(RegExp(r'[áàâãä]'), 'a')
+    .replaceAll(RegExp(r'[éèêë]'), 'e')
+    .replaceAll(RegExp(r'[íìîï]'), 'i')
+    .replaceAll(RegExp(r'[óòôõö]'), 'o')
+    .replaceAll(RegExp(r'[úùûü]'), 'u')
+    .replaceAll('ç', 'c')
+    .replaceAll(RegExp(r'[^a-z0-9+#.]+'), ' ')
+    .trim();
 
 int? _salaryScore(JsonMap candidate, JsonMap job) {
   final legacyCandidate = _legacySalaryRange(candidate['salary']);

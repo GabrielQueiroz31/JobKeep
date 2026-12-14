@@ -15,6 +15,7 @@ import { Link, useNavigate, useParams } from "react-router-dom";
 import { Button, PageHeading, Tag } from "../components/UI";
 import { useStore } from "../store";
 import { calculateCompatibility, formatBRL } from "../services/compatibility";
+import { calculateProfileCompletion, MINIMUM_INTEREST_PROFILE_COMPLETION } from "../services/profileCompletion";
 import type { Job, User } from "../types";
 function matchFor(job: Job, candidate: User) {
   return calculateCompatibility(candidate, job).score;
@@ -32,11 +33,13 @@ function JobCard({
   match,
   onRespond,
   responded,
+  interestLocked = false,
 }: {
   job: Job;
   match: number;
   onRespond: (action: "like" | "skip") => void;
   responded?: string;
+  interestLocked?: boolean;
 }) {
   const { data, toggleSaved } = useStore();
   const saved = data.savedJobs.includes(job.id);
@@ -134,6 +137,8 @@ function JobCard({
             </Button>
             <Button
               className="interest-button"
+              disabled={interestLocked}
+              title={interestLocked ? `Complete pelo menos ${MINIMUM_INTEREST_PROFILE_COMPLETION}% do perfil para demonstrar interesse.` : undefined}
               onClick={() => onRespond("like")}
             >
               Tenho interesse <ArrowRight size={15} />
@@ -167,6 +172,8 @@ export function JobDetailPage() {
   const compatibility = isCandidate
     ? calculateCompatibility(user, job)
     : null;
+  const profileCompletion = isCandidate ? calculateProfileCompletion(user) : 100;
+  const interestLocked = isCandidate && profileCompletion < MINIMUM_INTEREST_PROFILE_COMPLETION;
   const saved = data.savedJobs.includes(job.id);
   async function toggleSavedSafely() {
     setActionError("");
@@ -244,7 +251,7 @@ export function JobDetailPage() {
             </span>
             <div>
               <b>{compatibility.score}% de compatibilidade</b>
-              <small>Dados ausentes contam como neutros (50%) até você completar o perfil. Cobertura atual: {compatibility.coverage}%.</small>
+              <small>A nota considera apenas critérios avaliáveis; dados ausentes não aumentam nem reduzem o resultado. Cobertura dos critérios: {compatibility.coverage}%.</small>
             </div>
           </div>
           <div className="compatibility-factors">
@@ -275,7 +282,7 @@ export function JobDetailPage() {
             </p>
           )}
           <small className="simulation-note">
-            Pesos: habilidades 35%, experiência 25%, formação 15%, salário 15% e preferências 10%.
+            Pesos entre critérios avaliados: habilidades 35%, experiência 25%, formação 15%, salário 15% e preferências 10%.
             Um Match exige interesse mútuo e pelo menos 50% de compatibilidade.
           </small>
         </div>}
@@ -330,7 +337,8 @@ export function JobDetailPage() {
                 <X size={16} /> Não tenho interesse
               </Button>
               <Button
-                disabled={savingAction}
+                disabled={savingAction || interestLocked}
+                title={interestLocked ? `Complete pelo menos ${MINIMUM_INTEREST_PROFILE_COMPLETION}% do perfil para demonstrar interesse.` : undefined}
                 onClick={() => void respondAndReturn("like")}
               >
                 Tenho interesse <ArrowRight size={16} />
@@ -338,6 +346,7 @@ export function JobDetailPage() {
             </>
           )}
         </div>
+        {interestLocked && <div className="profile-completion-gate"><b>Complete seu perfil para demonstrar interesse</b><span>Seu perfil está com {profileCompletion}%. O mínimo é {MINIMUM_INTEREST_PROFILE_COMPLETION}%.</span><Link to="/profile">Completar perfil <ArrowRight size={14} /></Link></div>}
         {actionError && <div className="form-error page-error">{actionError}</div>}
       </article>
     </>
@@ -346,6 +355,7 @@ export function JobDetailPage() {
 export function CandidateHome() {
   const { user, data, respond } = useStore();
   if (!user) return null;
+  const interestLocked = calculateProfileCompletion(user) < MINIMUM_INTEREST_PROFILE_COMPLETION;
   const activeJobs = data.jobs.filter(
     (j) =>
       !data.interests.some((x) => x.userId === user.id && x.jobId === j.id),
@@ -437,6 +447,7 @@ export function CandidateHome() {
             job={j}
             match={matchFor(j, user)}
             onRespond={(a) => respond(j.id, a)}
+            interestLocked={interestLocked}
           />
         ))}
       </div>
@@ -467,6 +478,8 @@ export function OpportunitiesPage() {
   const [salaryLimit, setSalaryLimit] = useState("");
   const [tab, setTab] = useState<"available" | "responses">("available");
   if (!user) return null;
+  const profileCompletion = calculateProfileCompletion(user);
+  const interestLocked = profileCompletion < MINIMUM_INTEREST_PROFILE_COMPLETION;
   const mine = data.interests.filter((x) => x.userId === user.id);
   const visible = data.jobs
     .filter((j) =>
@@ -560,6 +573,7 @@ export function OpportunitiesPage() {
           Minhas respostas <span>{mine.length}</span>
         </button>
       </div>
+      {interestLocked && <div className="profile-completion-gate"><b>Complete seu perfil para demonstrar interesse</b><span>Seu perfil está com {profileCompletion}%. Preencha mais informações até atingir {MINIMUM_INTEREST_PROFILE_COMPLETION}%.</span><Link to="/profile">Completar perfil <ArrowRight size={14} /></Link></div>}
       <div className="opportunity-list">
         {visible.map((j) => {
           const interest = mine.find((x) => x.jobId === j.id);
@@ -569,6 +583,7 @@ export function OpportunitiesPage() {
               job={j}
               match={matchFor(j, user)}
               responded={interest?.action}
+              interestLocked={interestLocked}
               onRespond={(a) => respond(j.id, a)}
             />
           );
@@ -605,6 +620,7 @@ export function OpportunitiesPage() {
 export function SavedJobsPage() {
   const { user, data, respond } = useStore();
   if (!user) return null;
+  const interestLocked = calculateProfileCompletion(user) < MINIMUM_INTEREST_PROFILE_COMPLETION;
   const jobs = data.jobs.filter((job) => data.savedJobs.includes(job.id));
   return (
     <>
@@ -612,7 +628,7 @@ export function SavedJobsPage() {
       <div className="opportunity-list">
         {jobs.map((job) => {
           const interest = data.interests.find((item) => item.userId === user.id && item.jobId === job.id);
-          return <JobCard key={job.id} job={job} match={matchFor(job, user)} responded={interest?.action} onRespond={(action) => respond(job.id, action)} />;
+          return <JobCard key={job.id} job={job} match={matchFor(job, user)} responded={interest?.action} onRespond={(action) => respond(job.id, action)} interestLocked={interestLocked} />;
         })}
         {!jobs.length && <div className="empty-state"><span><Bookmark size={22} /></span><h3>Nenhuma vaga salva</h3><p>Use o marcador em uma oportunidade para encontrá-la aqui.</p><Link className="btn btn-primary" to="/opportunities">Explorar vagas</Link></div>}
       </div>

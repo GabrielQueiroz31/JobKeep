@@ -52,6 +52,7 @@ export interface User {
   projects?: ResumeImportDraft["projects"];
   certifications?: string[];
   resume?: ResumeAsset | null;
+  profilePhotoUrl?: string;
   companyName?: string;
   website?: string;
   industry?: string;

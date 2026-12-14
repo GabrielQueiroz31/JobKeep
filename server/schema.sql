@@ -24,6 +24,7 @@ CREATE TABLE IF NOT EXISTS users (
   resume_mime_type TEXT,
   resume_size INTEGER,
   resume_data_url TEXT,
+  profile_photo_url TEXT,
   company_name TEXT,
   website TEXT,
   industry TEXT,
@@ -54,6 +55,7 @@ ALTER TABLE users ADD COLUMN IF NOT EXISTS resume_name TEXT;
 ALTER TABLE users ADD COLUMN IF NOT EXISTS resume_mime_type TEXT;
 ALTER TABLE users ADD COLUMN IF NOT EXISTS resume_size INTEGER;
 ALTER TABLE users ADD COLUMN IF NOT EXISTS resume_data_url TEXT;
+ALTER TABLE users ADD COLUMN IF NOT EXISTS profile_photo_url TEXT;
 ALTER TABLE users ADD COLUMN IF NOT EXISTS active BOOLEAN NOT NULL DEFAULT TRUE;
 ALTER TABLE users DROP CONSTRAINT IF EXISTS users_role_check;
 ALTER TABLE users ADD CONSTRAINT users_role_check CHECK (role IN ('candidate', 'company', 'admin'));

@@ -59,11 +59,32 @@ const userColumns = `
     'name', resume_name, 'mimeType', resume_mime_type, 'size', resume_size,
     'dataUrl', resume_data_url
   ) END AS resume,
+  profile_photo_url AS "profilePhotoUrl",
   company_name AS "companyName", website, industry,
   company_size AS "size", company_logo_url AS "companyLogoUrl",
   company_banner_color AS "companyBannerColor",
   company_font_family AS "companyFontFamily", active, created_at AS "createdAt"
 `;
+
+const MINIMUM_INTEREST_PROFILE_COMPLETION = 60;
+function candidateProfileCompletion(user) {
+  const list = (value) => {
+    if (Array.isArray(value)) return value;
+    if (typeof value !== "string" || !value.trim()) return [];
+    try { const parsed = JSON.parse(value); return Array.isArray(parsed) ? parsed : []; }
+    catch { return value.split(/[,;\n]/).map((item) => item.trim()).filter(Boolean); }
+  };
+  const hasExperience = Boolean(String(user.experience ?? "").trim() || list(user.experiences ?? user.experience_items).length);
+  const hasEducation = Boolean(String(user.education ?? "").trim() || list(user.educationItems ?? user.education_items).length);
+  const hasSalary = (user.salaryMin != null && user.salaryMax != null) || Boolean(String(user.salary ?? "").trim());
+  const checks = [
+    Boolean(String(user.name ?? "").trim()), Boolean(String(user.title ?? "").trim()),
+    Boolean(String(user.location ?? "").trim()), Boolean(String(user.phone ?? "").trim()),
+    Boolean(String(user.bio ?? "").trim()), list(user.skills).length > 0,
+    hasExperience, hasEducation, Boolean(String(user.workMode ?? user.work_mode ?? "").trim()), hasSalary,
+  ];
+  return Math.round(checks.filter(Boolean).length / checks.length * 100);
+}
 
 function createToken(user) {
   return jwt.sign({ sub: user.id, role: user.role }, jwtSecret, {
@@ -320,6 +341,7 @@ app.get("/api/bootstrap", auth(), async (req, res) => {
             'name', u.resume_name, 'mimeType', u.resume_mime_type,
             'size', u.resume_size, 'dataUrl', u.resume_data_url
           ) END AS resume,
+          u.profile_photo_url AS "profilePhotoUrl",
           u.company_name AS "companyName", u.website, u.industry,
           u.company_size AS "size", u.active, u.created_at AS "createdAt"
          FROM users u
@@ -394,6 +416,7 @@ const profileFields = {
   companyLogoUrl: "company_logo_url",
   companyBannerColor: "company_banner_color",
   companyFontFamily: "company_font_family",
+  profilePhotoUrl: "profile_photo_url",
 };
 
 const companyFontOptions = [
@@ -520,12 +543,12 @@ app.patch("/api/me", auth(), async (req, res) => {
     }
   }
   if (!entries.length) return res.json({ user: req.user });
-  for (const key of ["companyLogoUrl"]) {
+  for (const key of ["companyLogoUrl", "profilePhotoUrl"]) {
     const value = body[key];
     if (value === undefined || value === null || value === "") continue;
     const match = typeof value === "string" && value.match(/^data:image\/(png|jpeg|webp);base64,([A-Za-z0-9+/=]+)$/);
-    if (!match) return res.status(400).json({ error: "Envie uma logo PNG, JPG ou WebP válida." });
-    if (Buffer.from(match[2], "base64").byteLength > 1024 * 1024) return res.status(413).json({ error: "A logo deve ter no máximo 1 MB." });
+    if (!match) return res.status(400).json({ error: key === "profilePhotoUrl" ? "Envie uma foto PNG, JPG ou WebP válida." : "Envie uma logo PNG, JPG ou WebP válida." });
+    if (Buffer.from(match[2], "base64").byteLength > 1024 * 1024) return res.status(413).json({ error: key === "profilePhotoUrl" ? "A foto deve ter no máximo 1 MB." : "A logo deve ter no máximo 1 MB." });
   }
   if (body.companyBannerColor !== undefined && !/^#[0-9a-fA-F]{6}$/.test(String(body.companyBannerColor))) {
     return res.status(400).json({ error: "Escolha uma cor válida para a identidade da empresa." });
@@ -817,6 +840,20 @@ app.put("/api/jobs/:id/interest", auth("candidate"), async (req, res) => {
   const { action } = req.body ?? {};
   if (!["like", "skip"].includes(action))
     return res.status(400).json({ error: "Ação inválida." });
+  if (action === "like") {
+    const profileResult = await pool.query(
+      `SELECT name, title, location, phone, bio, skills, experience, education,
+        experience_items AS experiences, education_items AS "educationItems",
+        work_mode AS "workMode", salary, salary_min AS "salaryMin", salary_max AS "salaryMax"
+       FROM users WHERE id = $1 AND role = 'candidate'`,
+      [req.user.id],
+    );
+    if (!profileResult.rowCount) return res.status(404).json({ error: "Perfil de candidato não encontrado." });
+    const completion = candidateProfileCompletion(profileResult.rows[0]);
+    if (completion < MINIMUM_INTEREST_PROFILE_COMPLETION) {
+      return res.status(403).json({ error: `Seu perfil está com ${completion}%. Complete pelo menos ${MINIMUM_INTEREST_PROFILE_COMPLETION}% para demonstrar interesse.` });
+    }
+  }
   const client = await pool.connect();
   try {
     await client.query("BEGIN");
