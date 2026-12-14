@@ -17,9 +17,9 @@ export function MatchCelebration() {
     ? companyName
     : candidate?.name ?? "Novo talento";
   const score = candidate && job
-    ? calculateCompatibility(candidate, job).score
+    ? calculateCompatibility(candidate, job, data.semanticAssessments.find((item) => item.candidateId === candidate.id && item.jobId === job.id)).score
     : activeUser.role === "candidate" && job
-      ? calculateCompatibility(activeUser, job).score
+      ? calculateCompatibility(activeUser, job, data.semanticAssessments.find((item) => item.candidateId === activeUser.id && item.jobId === job.id)).score
       : 0;
 
   function openChat() {

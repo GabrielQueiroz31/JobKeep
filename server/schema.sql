@@ -160,6 +160,16 @@ CREATE TABLE IF NOT EXISTS notifications (
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
+CREATE TABLE IF NOT EXISTS compatibility_assessments (
+  candidate_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  job_id UUID NOT NULL REFERENCES jobs(id) ON DELETE CASCADE,
+  content_hash TEXT NOT NULL,
+  matched_skills JSONB NOT NULL DEFAULT '[]',
+  experience_relevance INTEGER NOT NULL DEFAULT 50 CHECK (experience_relevance BETWEEN 0 AND 100),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  PRIMARY KEY (candidate_id, job_id)
+);
+
 CREATE INDEX IF NOT EXISTS jobs_company_id_idx ON jobs(company_id);
 CREATE INDEX IF NOT EXISTS jobs_active_created_idx ON jobs(active, created_at DESC);
 CREATE INDEX IF NOT EXISTS interests_job_id_idx ON interests(job_id);

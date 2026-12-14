@@ -159,3 +159,21 @@ test("partial salary overlap is proportional to the offered range", () => {
     job({ salaryMin: 7000, salaryMax: 10000 }),
   ).score, 33);
 });
+
+test("semantic skill matches accept equivalent wording returned by the AI", () => {
+  const result = calculateCompatibility(
+    candidate({ skills: [] }),
+    job({ requirements: "Montagem de computadores" }),
+    { matchedSkills: ["Montagem de computadores"] },
+  );
+  assert.equal(result.factors.skills, 100);
+});
+
+test("experience relevance contributes 30% while preserving the years score", () => {
+  const result = calculateCompatibility(
+    candidate({ experience: "1 ano", experiences: [] }),
+    job({ experienceYears: 5 }),
+    { experienceRelevance: 100 },
+  );
+  assert.equal(result.factors.experience, 44);
+});

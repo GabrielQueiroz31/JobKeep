@@ -24,6 +24,21 @@ void main() {
     expect(score, 77);
   });
 
+  test('habilidades equivalentes reconhecidas pela IA contam no app', () {
+    final score = compatibilityScore(
+      const {'skills': <String>[]},
+      {
+        'id': 'job-1',
+        'requirements': 'Montagem de computadores',
+        'semanticAssessment': {
+          'matchedSkills': ['Montagem de computadores'],
+        },
+      },
+    );
+
+    expect(score, 100);
+  });
+
   test('habilidades ignoram acentos e evitam coincidências por substring', () {
     final score = compatibilityScore(
       {

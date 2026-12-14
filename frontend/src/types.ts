@@ -161,5 +161,6 @@ export interface Store {
   matches: JobMatch[];
   messages: ChatMessage[];
   notifications: AppNotification[];
+  semanticAssessments: { candidateId: string; jobId: string; matchedSkills: string[]; experienceRelevance: number | null }[];
   session: string | null;
 }

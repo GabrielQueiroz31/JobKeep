@@ -16,8 +16,9 @@ import { Button, PageHeading, Tag } from "../components/UI";
 import { useStore } from "../store";
 import { calculateCompatibility, formatBRL, MINIMUM_INTEREST_COMPATIBILITY_SCORE } from "../services/compatibility";
 import type { Job, User } from "../types";
-function matchFor(job: Job, candidate: User) {
-  return calculateCompatibility(candidate, job).score;
+function matchFor(job: Job, candidate: User, assessments: { candidateId: string; jobId: string; matchedSkills: string[]; experienceRelevance: number | null }[] = []) {
+  const semantic = assessments.find((item) => item.candidateId === candidate.id && item.jobId === job.id);
+  return calculateCompatibility(candidate, job, semantic).score;
 }
 
 function salaryLabel(job: Job, canViewConfidential = false) {
@@ -173,7 +174,7 @@ export function JobDetailPage() {
   const job = foundJob;
   const isCandidate = user.role === "candidate";
   const compatibility = isCandidate
-    ? calculateCompatibility(user, job)
+    ? calculateCompatibility(user, job, data.semanticAssessments.find((item) => item.candidateId === user.id && item.jobId === job.id))
     : null;
   const compatibilityScore = compatibility?.score ?? 100;
   const interestLocked = isCandidate && compatibilityScore < MINIMUM_INTEREST_COMPATIBILITY_SCORE;
@@ -364,7 +365,7 @@ export function CandidateHome() {
   const activeJobs = data.jobs.filter(
     (j) =>
       !data.interests.some((x) => x.userId === user.id && x.jobId === j.id),
-  ).sort((a, b) => matchFor(b, user) - matchFor(a, user));
+  ).sort((a, b) => matchFor(b, user, data.semanticAssessments) - matchFor(a, user, data.semanticAssessments));
   const likes = data.interests.filter(
     (x) => x.userId === user.id && x.action === "like",
   ).length;
@@ -415,7 +416,7 @@ export function CandidateHome() {
             <b>
               {activeJobs.length
                 ? Math.round(
-                    activeJobs.reduce((a, j) => a + matchFor(j, user), 0) /
+                    activeJobs.reduce((a, j) => a + matchFor(j, user, data.semanticAssessments), 0) /
                       activeJobs.length,
                   )
                 : "—"}
@@ -450,7 +451,7 @@ export function CandidateHome() {
           <JobCard
             key={j.id}
             job={j}
-            match={matchFor(j, user)}
+            match={matchFor(j, user, data.semanticAssessments)}
             onRespond={(a) => respond(j.id, a)}
           />
         ))}
@@ -582,7 +583,7 @@ export function OpportunitiesPage() {
             <JobCard
               key={j.id}
               job={j}
-              match={matchFor(j, user)}
+              match={matchFor(j, user, data.semanticAssessments)}
               responded={interest?.action}
               onRespond={(a) => respond(j.id, a)}
             />
@@ -627,7 +628,7 @@ export function SavedJobsPage() {
       <div className="opportunity-list">
         {jobs.map((job) => {
           const interest = data.interests.find((item) => item.userId === user.id && item.jobId === job.id);
-          return <JobCard key={job.id} job={job} match={matchFor(job, user)} responded={interest?.action} onRespond={(action) => respond(job.id, action)} />;
+          return <JobCard key={job.id} job={job} match={matchFor(job, user, data.semanticAssessments)} responded={interest?.action} onRespond={(action) => respond(job.id, action)} />;
         })}
         {!jobs.length && <div className="empty-state"><span><Bookmark size={22} /></span><h3>Nenhuma vaga salva</h3><p>Use o marcador em uma oportunidade para encontrá-la aqui.</p><Link className="btn btn-primary" to="/opportunities">Explorar vagas</Link></div>}
       </div>

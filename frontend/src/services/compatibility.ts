@@ -190,19 +190,20 @@ function experienceYears(candidate: User): number | null {
   return Math.max(textYears ?? 0, calculated);
 }
 
-export function calculateCompatibility(candidate: User, job: Job): CompatibilityResult {
+export function calculateCompatibility(candidate: User, job: Job, semantic: { matchedSkills?: string[]; experienceRelevance?: number | null } = {}): CompatibilityResult {
   const recommendations: string[] = [];
   const requiredSkills = (job.requirements ?? "")
     .split(/[,;\n]/)
     .map((item) => item.trim())
     .filter(Boolean);
   const skills = stringList(candidate.skills);
+  const semanticSkills = new Set(semantic.matchedSkills ?? []);
   const matchedSkills = requiredSkills.filter((required) =>
-    skills.some((skill) => skillMatches(required, skill)),
+    skills.some((skill) => skillMatches(required, skill)) || semanticSkills.has(required),
   );
   const skillsScore = !requiredSkills.length
     ? 100
-    : !skills.length
+    : !skills.length && !semanticSkills.size
       ? null
       : Math.round((matchedSkills.length / requiredSkills.length) * 100);
   if (skillsScore !== null && skillsScore < 100) {
@@ -224,11 +225,13 @@ export function calculateCompatibility(candidate: User, job: Job): Compatibility
   };
   const targetYears = explicitYears ?? levelYears[job.level.toLocaleLowerCase("pt-BR")] ?? 0;
   const candidateYears = experienceYears(candidate);
-  const experienceScore = targetYears === 0
+  const durationScore = targetYears === 0
     ? 100
     : candidateYears === null
       ? null
       : Math.min(100, Math.round((candidateYears / targetYears) * 100));
+  const relevance = typeof semantic.experienceRelevance === "number" ? Math.max(0, Math.min(100, semantic.experienceRelevance)) : null;
+  const experienceScore = durationScore === null || relevance === null || targetYears === 0 ? durationScore : Math.round(durationScore * .7 + relevance * .3);
   if (experienceScore !== null && experienceScore < 100) {
     recommendations.push(`A vaga pede cerca de ${targetYears} ano(s) de experiência; seu perfil informa ${candidateYears} ano(s).`);
   }

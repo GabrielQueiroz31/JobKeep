@@ -166,7 +166,7 @@ export function InterestedCandidatesPage() {
                       <p>{candidate.title || "Profissional"}</p>
                       {selectedJob && (
                         <span className="candidate-score-label">
-                          {calculateCompatibility(candidate, selectedJob).score}% compatível com esta vaga
+                          {calculateCompatibility(candidate, selectedJob, data.semanticAssessments.find((item) => item.candidateId === candidate.id && item.jobId === selectedJob.id)).score}% compatível com esta vaga
                         </span>
                       )}
                     </div>
@@ -259,9 +259,9 @@ export function InterestedCandidatesPage() {
                     ) : companyInterest?.action === "like" ? (
                       <span className="candidate-score-label">
                         {selectedJob &&
-                        calculateCompatibility(candidate, selectedJob).score <
+                        calculateCompatibility(candidate, selectedJob, data.semanticAssessments.find((item) => item.candidateId === candidate.id && item.jobId === selectedJob.id)).score <
                           50
-                          ? `Interesse mútuo registrado, mas a compatibilidade é de ${calculateCompatibility(candidate, selectedJob).score}%. O chat exige pelo menos 50%.`
+                          ? `Interesse mútuo registrado, mas a compatibilidade é de ${calculateCompatibility(candidate, selectedJob, data.semanticAssessments.find((item) => item.candidateId === candidate.id && item.jobId === selectedJob.id)).score}%. O chat exige pelo menos 50%.`
                           : "Interesse registrado. Se o match não aparecer, atualize a página para sincronizar a conversa."}
                       </span>
                     ) : (
@@ -317,7 +317,7 @@ export function CandidateDetailsPage() {
     ),
   );
   const compatibility = job && candidate
-    ? calculateCompatibility(candidate, job)
+    ? calculateCompatibility(candidate, job, data.semanticAssessments.find((item) => item.candidateId === candidate.id && item.jobId === job.id))
     : null;
   async function respond(action: "like" | "skip") {
     if (!job || !candidate) return;
@@ -499,7 +499,7 @@ export function MatchesPage() {
           const job = data.jobs.find((item) => item.id === match.jobId);
           const candidate = data.users.find((item) => item.id === match.candidateId);
           const compatibility = candidate && job
-            ? calculateCompatibility(candidate, job)
+            ? calculateCompatibility(candidate, job, data.semanticAssessments.find((item) => item.candidateId === candidate.id && item.jobId === job.id))
             : null;
           const otherId =
             match.candidateId === user?.id

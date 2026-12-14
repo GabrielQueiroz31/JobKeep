@@ -3,17 +3,32 @@ import 'dart:convert';
 import '../models.dart';
 
 int compatibilityScore(JsonMap candidate, JsonMap job) {
+  final assessment = job['semanticAssessment'] is Map
+      ? Map<String, dynamic>.from(job['semanticAssessment'] as Map)
+      : (candidate['semanticAssessments'] is Map &&
+                (candidate['semanticAssessments'] as Map)[job['id']] is Map
+            ? Map<String, dynamic>.from(
+                (candidate['semanticAssessments'] as Map)[job['id']] as Map,
+              )
+            : <String, dynamic>{});
+  final semanticSkills = (assessment['matchedSkills'] is List
+      ? (assessment['matchedSkills'] as List).whereType<String>().toSet()
+      : <String>{});
   final requiredSkills = _stringList(job['requirements']);
   final candidateSkills = _stringList(candidate['skills']);
   final skillScore = requiredSkills.isEmpty
       ? 100
-      : candidateSkills.isEmpty
+      : candidateSkills.isEmpty && semanticSkills.isEmpty
       ? null
-      : (requiredSkills.where((required) {
-                  return candidateSkills.any(
-                    (skill) => _skillMatches(required, skill),
-                  );
-                }).length *
+      : (requiredSkills
+                    .where(
+                      (required) =>
+                          candidateSkills.any(
+                            (skill) => _skillMatches(required, skill),
+                          ) ||
+                          semanticSkills.contains(required),
+                    )
+                    .length *
                 100 /
                 requiredSkills.length)
             .round();
@@ -33,11 +48,16 @@ int compatibilityScore(JsonMap candidate, JsonMap job) {
       levelYears[stringValue(job['level']).toLowerCase()] ??
       0;
   final candidateYears = _experienceYears(candidate);
-  final experienceScore = targetYears == 0
+  final durationScore = targetYears == 0
       ? 100
       : candidateYears == null
       ? null
       : (candidateYears / targetYears * 100).round().clamp(0, 100);
+  final relevance = intValue(assessment['experienceRelevance']);
+  final experienceScore =
+      durationScore == null || relevance == null || targetYears == 0
+      ? durationScore
+      : (durationScore * .7 + relevance * .3).round();
 
   final educationRequirement = stringValue(
     job['education'],

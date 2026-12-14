@@ -32,6 +32,7 @@ const emptyStore: Store = {
   matches: [],
   messages: [],
   notifications: [],
+  semanticAssessments: [],
   session: null,
 };
 
@@ -46,6 +47,7 @@ interface Bootstrap {
   matches?: JobMatch[];
   messages?: ChatMessage[];
   notifications?: AppNotification[];
+  semanticAssessments?: Store["semanticAssessments"];
 }
 
 interface ContextValue {
@@ -98,6 +100,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       matches: result.matches ?? [],
       messages: result.messages ?? [],
       notifications: result.notifications ?? [],
+      semanticAssessments: result.semanticAssessments ?? [],
       session: sessionUser.id,
     });
   }, []);
