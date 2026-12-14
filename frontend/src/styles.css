@@ -3090,3 +3090,57 @@ a {
     display: none;
   }
 }
+
+.resume-import-card {
+  position: relative;
+  overflow: hidden;
+  border-color: #dbe3ff;
+  background: linear-gradient(115deg, #f5f7ff 0%, #fff 70%);
+}
+.resume-import-copy {
+  display: flex;
+  align-items: flex-start;
+  gap: 15px;
+}
+.resume-import-icon {
+  display: grid;
+  width: 46px;
+  height: 46px;
+  flex: 0 0 46px;
+  place-items: center;
+  border-radius: 14px;
+  color: #4559e8;
+  background: #e6eaff;
+}
+.resume-import-copy h2 {
+  margin: 5px 0 7px;
+  color: #172744;
+  font-size: 17px;
+}
+.resume-import-copy p,
+.resume-import-note {
+  margin: 0;
+  color: #71809a;
+  font-size: 13px;
+  line-height: 1.55;
+}
+.resume-import-button {
+  min-height: 42px;
+  margin-left: 61px;
+  padding: 10px 15px;
+  border-color: #4559e8;
+  color: #fff;
+  background: #4559e8;
+}
+.resume-import-button:hover { background: #374bd3; }
+.resume-import-current {
+  margin: 14px 0 0 61px;
+  padding: 10px 12px;
+  border: 1px solid #e7eaf3;
+  border-radius: 9px;
+  background: #fff;
+}
+.resume-import-note { margin: 9px 0 0 61px; font-size: 12px; }
+@media (max-width: 600px) {
+  .resume-import-button, .resume-import-current, .resume-import-note { margin-left: 0; }
+}

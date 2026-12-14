@@ -1,4 +1,4 @@
-import { useRef, useState, type FormEvent } from "react";
+﻿import { useRef, useState, type FormEvent } from "react";
 import {
   Building2,
   Check,
@@ -765,6 +765,19 @@ export function ProfilePage() {
             </section>
           ) : candidate ? (
             <>
+              <section className="card detail-card resume-import-card">
+                <div className="resume-import-copy">
+                  <span className="resume-import-icon"><FileText size={22} /></span>
+                  <div>
+                    <span className="eyebrow">COMECE POR AQUI</span>
+                    <h2>Complete seu perfil com seu currículo</h2>
+                    <p>Envie seu PDF e a IA do JobKeep identifica suas informações e preenche as seções do perfil para você.</p>
+                  </div>
+                </div>
+                {user.resume?.dataUrl && <div className="resume-row resume-import-current"><FileText size={18} /><div><b>{user.resume.name}</b><small>{(user.resume.size / 1024).toFixed(0)} KB · PDF</small></div><a className="text-link" href={user.resume.dataUrl} download={user.resume.name}>Baixar</a><button className="mini-edit" onClick={() => void removeResume()} aria-label="Remover currículo"><Trash2 size={15} /></button></div>}
+                <label className={`resume-upload resume-import-button ${resumeBusy ? "disabled" : ""}`}><FileText size={16} /><span>{resumeBusy ? "Lendo e analisando…" : user.resume ? "Enviar outro currículo PDF" : "Enviar currículo PDF"}</span><input type="file" accept="application/pdf,.pdf" disabled={resumeBusy} onChange={(event) => { void uploadResume(event.target.files?.[0]); event.currentTarget.value = ""; }} /></label>
+                <p className="resume-import-note">PDF de até 1,5 MB. Após a análise, você poderá revisar e editar as informações preenchidas.</p>
+              </section>
               <section className="card detail-card">
                 <header className="card-title">
                   <div>
@@ -992,58 +1005,7 @@ export function ProfilePage() {
               </section>
               <section className="card detail-card"><header className="card-title"><div><span className="eyebrow">PORTFÓLIO</span><h2>Projetos</h2></div>{(user.projects?.length ?? 0) > 0 && <Button variant="danger" onClick={() => void clearSection("projects", "projetos")}><Trash2 size={15}/> Excluir tudo</Button>}<Button variant="secondary" onClick={() => setProjectEditor("new")}><Plus size={15}/> Adicionar</Button></header>{(user.projects ?? []).map((project) => <div className="timeline-item editable-timeline" key={project.id}><span className="timeline-dot"/><div><h3>{project.title}</h3>{project.technologies.length > 0 && <p>{project.technologies.join(" · ")}</p>}<p>{project.description}</p>{project.url && <a className="text-link" href={project.url} target="_blank" rel="noreferrer">Ver projeto</a>}</div><div className="timeline-actions"><button className="mini-edit" onClick={() => setProjectEditor(project.id)} aria-label="Editar projeto"><Pencil size={14}/></button><button className="mini-edit" onClick={() => void updateUser({ ...currentUser, projects: (currentUser.projects ?? []).filter((item) => item.id !== project.id) }).catch((cause: unknown) => setError(cause instanceof Error ? cause.message : "Falha ao remover projeto."))} aria-label="Remover projeto"><Trash2 size={14}/></button></div></div>)}{!user.projects?.length && <p className="muted-empty">Adicione projetos para apresentar seu portfólio.</p>}</section>
               <section className="card detail-card"><header className="card-title"><div><span className="eyebrow">CURSOS E CERTIFICAÇÕES</span><h2>Certificações</h2></div>{(user.certifications?.length ?? 0) > 0 && <Button variant="danger" onClick={() => void clearSection("certifications", "certificações")}><Trash2 size={15}/> Excluir tudo</Button>}<Button variant="secondary" onClick={() => setCertificationEditor("new")}><Plus size={15}/> Adicionar</Button></header>{(user.certifications ?? []).map((item, index) => <div className="certification-row" key={`${item}-${index}`}><p>{item}</p><div className="timeline-actions"><button className="mini-edit" onClick={() => setCertificationEditor(index)} aria-label="Editar certificação"><Pencil size={14}/></button><button className="mini-edit" onClick={() => void updateUser({ ...currentUser, certifications: (currentUser.certifications ?? []).filter((_, itemIndex) => itemIndex !== index) }).catch((cause: unknown) => setError(cause instanceof Error ? cause.message : "Falha ao remover certificação."))} aria-label="Remover certificação"><Trash2 size={14}/></button></div></div>)}{!user.certifications?.length && <p className="muted-empty">Adicione cursos e certificações.</p>}</section>
-              <section className="card detail-card">
-                <header className="card-title">
-                  <div>
-                    <span className="eyebrow">DOCUMENTOS</span>
-                    <h2>Currículo</h2>
-                  </div>
-                </header>
-                {user.resume?.dataUrl ? (
-                  <div className="resume-row">
-                    <FileText size={19} />
-                    <div>
-                      <b>{user.resume.name}</b>
-                      <small>
-                        {(user.resume.size / 1024).toFixed(0)} KB · PDF
-                      </small>
-                    </div>
-                    <a
-                      className="text-link"
-                      href={user.resume.dataUrl}
-                      download={user.resume.name}
-                    >
-                      Baixar
-                    </a>
-                    <button
-                      className="mini-edit"
-                      onClick={() => void removeResume()}
-                      aria-label="Remover currículo"
-                    >
-                      <Trash2 size={15} />
-                    </button>
-                  </div>
-                ) : (
-                  <p className="muted-empty">
-                    Anexe um currículo em PDF de até 1,5 MB.
-                  </p>
-                )}
-                <label className={`resume-upload ${resumeBusy ? "disabled" : ""}`}>
-                  <FileText size={16} />
-                  <span>
-                    {resumeBusy ? "Lendo e analisando…" : user.resume ? "Trocar currículo e substituir dados profissionais" : "Selecionar currículo PDF"}
-                  </span>
-                  <input
-                    type="file"
-                    accept="application/pdf,.pdf"
-                    disabled={resumeBusy}
-                    onChange={(event) =>
-                      { void uploadResume(event.target.files?.[0]); event.currentTarget.value = ""; }
-                    }
-                  />
-                </label>
-                <p className="resume-help">O PDF será enviado ao serviço de IA configurado no JobKeep, que classifica e preenche automaticamente as seções do perfil.</p>
-              </section>
+
               </>
           ) : (
             <>
@@ -1228,3 +1190,4 @@ export function ProfilePage() {
     </>
   );
 }
+
