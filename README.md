@@ -212,7 +212,7 @@ O percentual usa pesos de **35% para habilidades**, **25% para experiência**, *
 
 Candidatos e empresas podem informar faixas salariais mínima e máxima. A pontuação salarial compara a interseção das faixas: oferta contida na pretensão vale 100%, sobreposição parcial é proporcional e ausência de interseção vale 0%. A empresa pode marcar a faixa da vaga como confidencial; nesse caso, o valor não é exibido ao candidato.
 
-O interesse continua sendo uma ação explícita de cada parte. O Match é criado somente para a mesma vaga quando há interesse mútuo e a compatibilidade calculada pelo servidor é de pelo menos **50%**. Um Match novo abre uma confirmação animada, com acesso direto ao chat. A pontuação mínima está definida em `server/compatibility.js` (`MINIMUM_MATCH_SCORE`) e os pesos estão em `frontend/src/services/compatibility.ts` e `server/compatibility.js`.
+O candidato só pode demonstrar interesse em uma vaga quando a compatibilidade específica com ela for de pelo menos **60%**. A tela informa a pontuação atual e esse requisito quando o candidato tenta demonstrar interesse abaixo do limite; a API também valida a regra. O Match continua exigindo interesse mútuo e pelo menos **50%** de compatibilidade. Um Match novo abre uma confirmação animada, com acesso direto ao chat. Os limites estão em `server/compatibility.js`; os pesos estão em `frontend/src/services/compatibility.ts` e `server/compatibility.js`.
 
 Para validar o projeto, execute `npm test` e `npm run build` na raiz. Para análise estática e testes do app, execute `flutter analyze` e `flutter test` dentro de `mobile/`.
 
@@ -406,7 +406,7 @@ O sistema deve realizar as seguintes funções principais:
 | **Pretensão salarial** | 15% | Oferta dentro da pretensão vale 100; sobreposição parcial é proporcional à faixa oferecida; sem sobreposição vale 0. Dados ausentes ficam N/D. |
 | **Preferências** | 10% | Média da modalidade, área e localização informadas (compatível 100, incompatível 0; localização não se aplica a vagas remotas). Sem dados comparáveis fica N/D. |
 
-Os pesos totalizam 100%. A nota é calculada como a soma das contribuições dos critérios avaliados dividida pelo peso avaliado; N/D não entra na conta e a cobertura mostra esse peso avaliado. Além do interesse mútuo, o servidor exige compatibilidade de pelo menos 50% para criar um match. As implementações estão em `frontend/src/services/compatibility.ts`, `server/compatibility.js` e `mobile/lib/services/compatibility.dart`.
+Os pesos totalizam 100%. A nota é calculada como a soma das contribuições dos critérios avaliados dividida pelo peso avaliado; N/D não entra na conta e a cobertura mostra esse peso avaliado. Para demonstrar interesse, o candidato precisa ter pelo menos 60% de compatibilidade com a vaga. Para criar um Match, além do interesse mútuo, o servidor exige pelo menos 50%. As implementações estão em `frontend/src/services/compatibility.ts`, `server/compatibility.js` e `mobile/lib/services/compatibility.dart`.
 
 ---
 

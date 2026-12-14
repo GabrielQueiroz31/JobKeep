@@ -219,9 +219,6 @@ class _HomeShellState extends State<HomeShell> {
               user: userData,
               jobs: jobs.where((job) => savedJobIds.contains(job.id)).toList(),
               savedJobIds: savedJobIds,
-              canShowInterest:
-                  profileCompletion(userData) >=
-                  minimumInterestProfileCompletion,
               onRespond: (jobId, action) => _run(() async {
                 await widget.api.put('/jobs/$jobId/interest', {
                   'action': action,
@@ -518,16 +515,23 @@ class _CandidateJobsTabState extends State<CandidateJobsTab> {
 
   Future<void> _respond(String jobId, String action) async {
     if (_responding) return;
-    if (action == 'like' &&
-        profileCompletion(widget.user) < minimumInterestProfileCompletion) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text(
-            'Complete pelo menos 60% do perfil para demonstrar interesse.',
+    if (action == 'like') {
+      final selectedJob = widget.jobs
+          .where((job) => job.id == jobId)
+          .firstOrNull;
+      final score = selectedJob == null
+          ? 0
+          : compatibilityScore(widget.user, selectedJob.data);
+      if (score < minimumInterestCompatibilityScore) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              'Esta vaga tem $score% de compatibilidade. É necessário atingir pelo menos $minimumInterestCompatibilityScore% para demonstrar interesse.',
+            ),
           ),
-        ),
-      );
-      return;
+        );
+        return;
+      }
     }
     final direction = action == 'like' ? 1.0 : -1.0;
     final width = MediaQuery.sizeOf(context).width;
@@ -588,7 +592,6 @@ class _CandidateJobsTabState extends State<CandidateJobsTab> {
 
   @override
   Widget build(BuildContext context) {
-    final completion = profileCompletion(widget.user);
     final responded = widget.interests
         .map((item) => stringValue(item['jobId']))
         .toSet();
@@ -698,28 +701,16 @@ class _CandidateJobsTabState extends State<CandidateJobsTab> {
             }),
           ),
           const SizedBox(height: 12),
-          if (completion < minimumInterestProfileCompletion)
-            Card(
-              color: const Color(0xFFF1EDFF),
-              child: ListTile(
-                leading: const Icon(
-                  Icons.person_outline,
-                  color: Color(0xFF6036D9),
-                ),
-                title: const Text(
-                  'Complete seu perfil para demonstrar interesse',
-                ),
-                subtitle: Text(
-                  'Seu perfil está com $completion%. O mínimo é 60%.',
-                ),
-                trailing: TextButton(
-                  onPressed: widget.onCompleteProfile,
-                  child: const Text('Ver perfil'),
-                ),
+          const Card(
+            color: Color(0xFFF1EDFF),
+            child: Padding(
+              padding: EdgeInsets.all(14),
+              child: Text(
+                'Para demonstrar interesse, cada vaga precisa ter pelo menos 60% de compatibilidade. Toque em “Tenho interesse” para ver a compatibilidade da vaga.',
               ),
             ),
-          if (completion < minimumInterestProfileCompletion)
-            const SizedBox(height: 8),
+          ),
+          const SizedBox(height: 8),
           if (_showResponses)
             ...widget.interests
                 .where((i) => responded.contains(stringValue(i['jobId'])))
@@ -782,7 +773,11 @@ class _CandidateJobsTabState extends State<CandidateJobsTab> {
                             saved: widget.savedJobIds.contains(available[1].id),
                             cardStyle: true,
                             canShowInterest:
-                                completion >= minimumInterestProfileCompletion,
+                                compatibilityScore(
+                                  widget.user,
+                                  available[1].data,
+                                ) >=
+                                minimumInterestCompatibilityScore,
                             onToggleSaved: () {},
                             onLike: () {},
                             onSkip: () {},
@@ -809,7 +804,11 @@ class _CandidateJobsTabState extends State<CandidateJobsTab> {
                       saved: widget.savedJobIds.contains(available.first.id),
                       cardStyle: true,
                       canShowInterest:
-                          completion >= minimumInterestProfileCompletion,
+                          compatibilityScore(
+                            widget.user,
+                            available.first.data,
+                          ) >=
+                          minimumInterestCompatibilityScore,
                       onToggleSaved: () => widget.onToggleSaved(
                         available.first.id,
                         widget.savedJobIds.contains(available.first.id),
@@ -939,17 +938,17 @@ void _showJobDetails(BuildContext context, JsonMap user, JobKeepJob job) {
               ),
               Text('${job.company} · ${job.area} · ${job.level}'),
               const SizedBox(height: 12),
-              if (profileCompletion(user) < minimumInterestProfileCompletion)
+              if (score < minimumInterestCompatibilityScore)
                 Card(
                   color: const Color(0xFFF1EDFF),
                   child: Padding(
                     padding: const EdgeInsets.all(14),
                     child: Text(
-                      'Complete pelo menos 60% do perfil para demonstrar interesse. Seu perfil está com ${profileCompletion(user)}%.',
+                      'Esta vaga tem $score% de compatibilidade. É necessário atingir pelo menos $minimumInterestCompatibilityScore% para demonstrar interesse.',
                     ),
                   ),
                 ),
-              if (profileCompletion(user) < minimumInterestProfileCompletion)
+              if (score < minimumInterestCompatibilityScore)
                 const SizedBox(height: 12),
               Text(
                 '$score% compatível',
@@ -992,7 +991,6 @@ class SavedJobsTab extends StatelessWidget {
     required this.savedJobIds,
     required this.onRespond,
     required this.onToggleSaved,
-    required this.canShowInterest,
     super.key,
   });
 
@@ -1001,7 +999,6 @@ class SavedJobsTab extends StatelessWidget {
   final Set<String> savedJobIds;
   final Future<void> Function(String jobId, String action) onRespond;
   final Future<void> Function(String jobId, bool saved) onToggleSaved;
-  final bool canShowInterest;
 
   @override
   Widget build(BuildContext context) => ListView(
@@ -1018,16 +1015,16 @@ class SavedJobsTab extends StatelessWidget {
         'Guarde oportunidades para consultar quando quiser.',
         style: TextStyle(color: Color(0xFF65738A)),
       ),
-      if (!canShowInterest) ...[
-        const SizedBox(height: 12),
-        const Card(
-          color: Color(0xFFF1EDFF),
-          child: Padding(
-            padding: EdgeInsets.all(14),
-            child: Text('Complete pelo menos 60% do perfil para demonstrar interesse em uma vaga.'),
+      const SizedBox(height: 12),
+      const Card(
+        color: Color(0xFFF1EDFF),
+        child: Padding(
+          padding: EdgeInsets.all(14),
+          child: Text(
+            'Para demonstrar interesse, cada vaga precisa ter pelo menos 60% de compatibilidade.',
           ),
         ),
-      ],
+      ),
       const SizedBox(height: 18),
       if (jobs.isEmpty)
         const _EmptyCard(
@@ -1046,7 +1043,9 @@ class SavedJobsTab extends StatelessWidget {
               saved: saved,
               onToggleSaved: () => onToggleSaved(job.id, saved),
               onLike: () => onRespond(job.id, 'like'),
-              canShowInterest: canShowInterest,
+              canShowInterest:
+                  compatibilityScore(user, job.data) >=
+                  minimumInterestCompatibilityScore,
               onSkip: () => onRespond(job.id, 'skip'),
             ),
           );
@@ -1238,7 +1237,15 @@ class _JobCard extends StatelessWidget {
                     const SizedBox(width: 10),
                     Expanded(
                       child: FilledButton.icon(
-                        onPressed: canShowInterest ? onLike : null,
+                        onPressed: canShowInterest
+                            ? onLike
+                            : () => ScaffoldMessenger.of(context).showSnackBar(
+                                SnackBar(
+                                  content: Text(
+                                    'Esta vaga tem $compatibility% de compatibilidade. É necessário atingir pelo menos $minimumInterestCompatibilityScore% para demonstrar interesse.',
+                                  ),
+                                ),
+                              ),
                         icon: const Icon(Icons.favorite_border),
                         label: const Text('Tenho interesse'),
                       ),
@@ -3081,9 +3088,7 @@ class _ProfileTabState extends State<ProfileTab> {
             ),
             const SizedBox(height: 8),
             Text(
-              completion >= minimumInterestProfileCompletion
-                  ? 'Você já pode demonstrar interesse nas vagas.'
-                  : 'Complete mais informações até chegar a 60% para demonstrar interesse.',
+              'Complete suas informações para melhorar a compatibilidade com as vagas.',
             ),
           ],
         ),

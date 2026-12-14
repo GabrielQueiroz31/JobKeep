@@ -66,7 +66,7 @@ void main() {
     });
 
     expect(completion, 100);
-    expect(minimumInterestProfileCompletion, 60);
+    expect(minimumInterestCompatibilityScore, 60);
   });
 
   test(

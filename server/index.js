@@ -6,7 +6,7 @@ import bcrypt from "bcryptjs";
 import jwt from "jsonwebtoken";
 import { pool } from "./db.js";
 import { seedDemo } from "./seed.js";
-import { calculateCompatibility, MINIMUM_MATCH_SCORE } from "./compatibility.js";
+import { calculateCompatibility, MINIMUM_INTEREST_COMPATIBILITY_SCORE, MINIMUM_MATCH_SCORE } from "./compatibility.js";
 
 const app = express();
 const port = Number(process.env.PORT || process.env.API_PORT || 3001);
@@ -65,26 +65,6 @@ const userColumns = `
   company_banner_color AS "companyBannerColor",
   company_font_family AS "companyFontFamily", active, created_at AS "createdAt"
 `;
-
-const MINIMUM_INTEREST_PROFILE_COMPLETION = 60;
-function candidateProfileCompletion(user) {
-  const list = (value) => {
-    if (Array.isArray(value)) return value;
-    if (typeof value !== "string" || !value.trim()) return [];
-    try { const parsed = JSON.parse(value); return Array.isArray(parsed) ? parsed : []; }
-    catch { return value.split(/[,;\n]/).map((item) => item.trim()).filter(Boolean); }
-  };
-  const hasExperience = Boolean(String(user.experience ?? "").trim() || list(user.experiences ?? user.experience_items).length);
-  const hasEducation = Boolean(String(user.education ?? "").trim() || list(user.educationItems ?? user.education_items).length);
-  const hasSalary = (user.salaryMin != null && user.salaryMax != null) || Boolean(String(user.salary ?? "").trim());
-  const checks = [
-    Boolean(String(user.name ?? "").trim()), Boolean(String(user.title ?? "").trim()),
-    Boolean(String(user.location ?? "").trim()), Boolean(String(user.phone ?? "").trim()),
-    Boolean(String(user.bio ?? "").trim()), list(user.skills).length > 0,
-    hasExperience, hasEducation, Boolean(String(user.workMode ?? user.work_mode ?? "").trim()), hasSalary,
-  ];
-  return Math.round(checks.filter(Boolean).length / checks.length * 100);
-}
 
 function createToken(user) {
   return jwt.sign({ sub: user.id, role: user.role }, jwtSecret, {
@@ -840,31 +820,39 @@ app.put("/api/jobs/:id/interest", auth("candidate"), async (req, res) => {
   const { action } = req.body ?? {};
   if (!["like", "skip"].includes(action))
     return res.status(400).json({ error: "Ação inválida." });
-  if (action === "like") {
-    const profileResult = await pool.query(
-      `SELECT name, title, location, phone, bio, skills, experience, education,
-        experience_items AS experiences, education_items AS "educationItems",
-        work_mode AS "workMode", salary, salary_min AS "salaryMin", salary_max AS "salaryMax"
-       FROM users WHERE id = $1 AND role = 'candidate'`,
-      [req.user.id],
-    );
-    if (!profileResult.rowCount) return res.status(404).json({ error: "Perfil de candidato não encontrado." });
-    const completion = candidateProfileCompletion(profileResult.rows[0]);
-    if (completion < MINIMUM_INTEREST_PROFILE_COMPLETION) {
-      return res.status(403).json({ error: `Seu perfil está com ${completion}%. Complete pelo menos ${MINIMUM_INTEREST_PROFILE_COMPLETION}% para demonstrar interesse.` });
-    }
-  }
   const client = await pool.connect();
   try {
     await client.query("BEGIN");
     const job = await client.query(
-      `SELECT j.title, j.company_id AS "companyId" FROM jobs j
+      `SELECT j.title, j.company_id AS "companyId", j.salary, j.salary_min AS "salaryMin",
+        j.salary_max AS "salaryMax", j.mode, j.level, j.area, j.location,
+        j.requirements, j.education, j.experience_years AS "experienceYears"
+       FROM jobs j
        WHERE j.id = $1 AND j.active = TRUE`,
       [req.params.id],
     );
     if (!job.rowCount) {
       await client.query("ROLLBACK");
       return res.status(404).json({ error: "Vaga não encontrada." });
+    }
+    if (action === "like") {
+      const candidate = await client.query(
+        `SELECT salary, salary_min AS "salaryMin", salary_max AS "salaryMax",
+          work_mode AS "workMode", preferred_areas AS "preferredAreas", skills,
+          experience, experience_items AS experiences, education,
+          education_items AS "educationItems", location
+         FROM users WHERE id = $1 AND role = 'candidate'`,
+        [req.user.id],
+      );
+      if (!candidate.rowCount) {
+        await client.query("ROLLBACK");
+        return res.status(404).json({ error: "Perfil de candidato não encontrado." });
+      }
+      const compatibility = calculateCompatibility(candidate.rows[0], job.rows[0]);
+      if (compatibility.score < MINIMUM_INTEREST_COMPATIBILITY_SCORE) {
+        await client.query("ROLLBACK");
+        return res.status(403).json({ error: `Esta vaga tem ${compatibility.score}% de compatibilidade. É necessário atingir pelo menos ${MINIMUM_INTEREST_COMPATIBILITY_SCORE}% para demonstrar interesse.` });
+      }
     }
     await client.query(
       `INSERT INTO interests (user_id, job_id, action) VALUES ($1, $2, $3)

@@ -4,6 +4,7 @@ import {
   calculateCompatibility,
   salaryCompatibility,
   MINIMUM_MATCH_SCORE,
+  MINIMUM_INTEREST_COMPATIBILITY_SCORE,
   COMPATIBILITY_WEIGHTS,
 } from "./compatibility.js";
 
@@ -127,6 +128,7 @@ test("skills match without accents but do not match unrelated substrings", () =>
 
 test("o limite de Match é explícito e não substitui o interesse mútuo", () => {
   assert.equal(MINIMUM_MATCH_SCORE, 50);
+  assert.equal(MINIMUM_INTEREST_COMPATIBILITY_SCORE, 60);
   assert.ok(calculateCompatibility(candidate(), job()).score >= MINIMUM_MATCH_SCORE);
 });
 

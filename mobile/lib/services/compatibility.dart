@@ -160,7 +160,7 @@ int compatibilityCoverage(JsonMap candidate, JsonMap job) {
   return coverage;
 }
 
-const int minimumInterestProfileCompletion = 60;
+const int minimumInterestCompatibilityScore = 60;
 
 int profileCompletion(JsonMap user) {
   final hasSalary =

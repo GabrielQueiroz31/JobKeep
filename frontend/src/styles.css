@@ -3204,3 +3204,24 @@ a {
 }
 .profile-completion-gate a:hover { text-decoration: underline; }
 .profile-completion-gate + .opportunity-list { margin-top: 12px; }
+.job-interest-notice {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 14px;
+  flex-wrap: wrap;
+  margin-top: 10px;
+  padding: 10px 12px;
+  border: 1px solid #dbe3ff;
+  border-radius: 9px;
+  color: #405078;
+  background: #f5f7ff;
+  font-size: 12px;
+}
+.job-interest-notice a {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: #4058df;
+  font-weight: 700;
+}
