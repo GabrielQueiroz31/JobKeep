@@ -84,6 +84,28 @@ void main() {
     expect(minimumInterestCompatibilityScore, 60);
   });
 
+  test('perfil empresarial lista pendências e calcula cada item em 10%', () {
+    final company = {
+      'name': 'James',
+      'email': 'james@starwayne.com.br',
+      'companyName': 'StarWayne',
+      'companyLogoUrl': 'data:image/png;base64,logo',
+      'industry': 'Tecnologia',
+      'location': 'Americana, SP',
+      'bio': 'Empresa de manutenção de computadores',
+      'website': 'starwayne.com.br',
+      'phone': '19999999999',
+      'size': '1-10 colaboradores',
+    };
+
+    expect(companyProfileCompletion(company), 100);
+    expect(missingCompanyProfileFields(company), isEmpty);
+
+    company.remove('size');
+    expect(companyProfileCompletion(company), 90);
+    expect(missingCompanyProfileFields(company), ['tamanho da equipe']);
+  });
+
   test(
     'faixa salarial parcialmente sobreposta recebe pontuação proporcional',
     () {

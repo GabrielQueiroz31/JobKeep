@@ -3234,6 +3234,53 @@ class _ProfileTabState extends State<ProfileTab> {
     );
   }
 
+  Widget _companyProfileCompletionCard() {
+    final missing = missingCompanyProfileFields(widget.user);
+    final completion = companyProfileCompletion(widget.user);
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                const Text('Perfil empresarial'),
+                Text(
+                  '$completion%',
+                  style: const TextStyle(
+                    fontWeight: FontWeight.w800,
+                    color: Color(0xFF6036D9),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 9),
+            ClipRRect(
+              borderRadius: BorderRadius.circular(8),
+              child: LinearProgressIndicator(
+                value: completion / 100,
+                minHeight: 8,
+                backgroundColor: const Color(0xFFE9E8F1),
+                color: const Color(0xFF6036D9),
+              ),
+            ),
+            const SizedBox(height: 8),
+            Text(
+              missing.isEmpty
+                  ? 'Perfil completo! Todos os dados principais da empresa est\u00e3o preenchidos.'
+                  : 'Falta preencher: ${missing.join(', ')}.',
+              style: TextStyle(
+                color: Theme.of(context).colorScheme.onSurfaceVariant,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   Widget _resumeCard() {
     final resume = widget.user['resume'];
     final hasResume = resume is Map;
@@ -3535,7 +3582,10 @@ class _ProfileTabState extends State<ProfileTab> {
             ),
           ),
         if (_showOnboarding) const SizedBox(height: 12),
-        if (!_company) ...[
+        if (_company) ...[
+          _companyProfileCompletionCard(),
+          const SizedBox(height: 12),
+        ] else ...[
           _resumeCard(),
           const SizedBox(height: 12),
           _profileCompletionCard(),

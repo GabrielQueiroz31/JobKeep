@@ -220,6 +220,30 @@ int profileCompletion(JsonMap user) {
   return (checks.where((value) => value).length * 10);
 }
 
+List<String> missingCompanyProfileFields(JsonMap user) {
+  final checks = <String, bool>{
+    'nome da empresa':
+        stringValue(user['companyName']).trim().isNotEmpty ||
+        stringValue(user['name']).trim().isNotEmpty,
+    'nome do respons\u00e1vel': stringValue(user['name']).trim().isNotEmpty,
+    'e-mail de contato': stringValue(user['email']).trim().isNotEmpty,
+    'logo da empresa': stringValue(user['companyLogoUrl']).trim().isNotEmpty,
+    'setor de atua\u00e7\u00e3o': stringValue(user['industry']).trim().isNotEmpty,
+    'localiza\u00e7\u00e3o': stringValue(user['location']).trim().isNotEmpty,
+    'descri\u00e7\u00e3o da empresa': stringValue(user['bio']).trim().isNotEmpty,
+    'site': stringValue(user['website']).trim().isNotEmpty,
+    'telefone de contato': stringValue(user['phone']).trim().isNotEmpty,
+    'tamanho da equipe': stringValue(user['size']).trim().isNotEmpty,
+  };
+  return checks.entries
+      .where((entry) => !entry.value)
+      .map((entry) => entry.key)
+      .toList();
+}
+
+int companyProfileCompletion(JsonMap user) =>
+    100 - missingCompanyProfileFields(user).length * 10;
+
 bool _skillMatches(String required, String candidateSkill) {
   final requiredWords = _normalizeText(required).split(RegExp(r'\s+'));
   final candidateWords = _normalizeText(

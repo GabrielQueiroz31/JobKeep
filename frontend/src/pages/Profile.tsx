@@ -17,7 +17,11 @@ import { apiRequest } from "../api";
 import type { Education, Experience } from "../types";
 import type { ResumeImportDraft } from "../types";
 import { formatBRL, formatBRLInput, parseBRLInput, parseLegacySalaryRange } from "../services/compatibility";
-import { calculateProfileCompletion } from "../services/profileCompletion";
+import {
+  calculateCompanyProfileCompletion,
+  calculateProfileCompletion,
+  getMissingCompanyProfileFields,
+} from "../services/profileCompletion";
 
 const companyFonts = [
   { label: "Arial", value: "Arial, sans-serif" },
@@ -127,7 +131,8 @@ export function ProfilePage() {
   const skills = currentUser.skills ?? [];
   const profileCompletion = candidate
     ? calculateProfileCompletion(currentUser)
-    : Math.min(100, Math.round(45 + (user.bio ? 15 : 0) + (user.website ? 10 : 0) + (user.industry ? 15 : 0)));
+    : calculateCompanyProfileCompletion(currentUser);
+  const missingCompanyFields = candidate ? [] : getMissingCompanyProfileFields(currentUser);
   const legacySalary = parseLegacySalaryRange(currentUser.salary);
   async function save(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -452,7 +457,13 @@ export function ProfilePage() {
                 }}
               />
             </div>
-            <small>Um perfil completo chama mais atenção.</small>
+            {candidate ? (
+              <small>Um perfil completo chama mais atenção.</small>
+            ) : missingCompanyFields.length ? (
+              <small>Falta preencher: {missingCompanyFields.join(", ")}.</small>
+            ) : (
+              <small>Perfil completo! Todos os dados principais da empresa estão preenchidos.</small>
+            )}
           </div>
         </aside>
         <div className="profile-details">
@@ -1025,13 +1036,6 @@ export function ProfilePage() {
                     <span className="eyebrow">NOSSA HISTÓRIA</span>
                     <h2>Sobre a empresa</h2>
                   </div>
-                  <button
-                    className="mini-edit"
-                    onClick={() => setEditing(true)}
-                    title="Editar descrição"
-                  >
-                    <Pencil size={15} />
-                  </button>
                 </header>
                 <p className="bio-text">
                   {user.bio ||
@@ -1052,13 +1056,6 @@ export function ProfilePage() {
                     <span className="eyebrow">DADOS DA EMPRESA</span>
                     <h2>Informações de contato</h2>
                   </div>
-                  <button
-                    className="mini-edit"
-                    onClick={() => setEditing(true)}
-                    title="Editar dados"
-                  >
-                    <Pencil size={15} />
-                  </button>
                 </header>
                 <div className="company-info-grid">
                   <div>
