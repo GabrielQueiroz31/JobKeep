@@ -1106,7 +1106,7 @@ export function ProfilePage() {
               />
             </label>
             <div className="form-row">
-              <MonthYearFields name="startDate" label="In?cio" value={experienceToEdit?.startDate} />
+              <MonthYearFields name="startDate" label="Início" value={experienceToEdit?.startDate} />
               <MonthYearFields name="endDate" label="Fim" value={experienceToEdit?.endDate} />
             </div>
             <label className="field">
@@ -1178,8 +1178,8 @@ export function ProfilePage() {
               </select>
             </label>
             <div className="form-row">
-              <MonthYearFields name="startDate" label="In?cio" value={educationToEdit?.startDate} />
-              <MonthYearFields name="endDate" label="Conclus?o" value={educationToEdit?.endDate} />
+              <MonthYearFields name="startDate" label="Início" value={educationToEdit?.startDate} />
+              <MonthYearFields name="endDate" label="Conclusão" value={educationToEdit?.endDate} />
             </div>
             <div className="modal-actions">
               <Button

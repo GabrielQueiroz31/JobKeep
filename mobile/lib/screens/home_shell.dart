@@ -181,7 +181,7 @@ class _HomeShellState extends State<HomeShell> {
     ).where((item) => item['id'] == matchId).toList();
     if (matches.isEmpty) {
       _message(
-        'NÃ£o foi possÃ­vel encontrar esta conversa. Atualize os dados e tente novamente.',
+        'Não foi possível encontrar esta conversa. Atualize os dados e tente novamente.',
       );
       return;
     }

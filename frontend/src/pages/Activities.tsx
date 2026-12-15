@@ -671,7 +671,7 @@ export function NotificationsPage() {
       await markNotificationRead(id);
       navigate(`/chat/${matchId}`);
     } catch (requestError) {
-      setError(requestError instanceof Error ? requestError.message : "NÃ£o foi possÃ­vel abrir o match.");
+      setError(requestError instanceof Error ? requestError.message : "Não foi possível abrir o match.");
     }
   }
   const unread = data.notifications.filter((item) => !item.read).length;
