@@ -2519,6 +2519,15 @@ a {
   font-size: 12px;
   text-align: right;
 }
+.factor-label {
+  display: grid;
+  gap: 2px;
+}
+.factor-label small {
+  color: #8792a5;
+  font-size: 10px;
+  font-weight: 600;
+}
 .factor-note {
   grid-column: 1 / -1;
   margin-top: -5px;

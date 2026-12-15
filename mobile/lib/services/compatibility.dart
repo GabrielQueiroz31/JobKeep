@@ -2,7 +2,18 @@ import 'dart:convert';
 
 import '../models.dart';
 
-int compatibilityScore(JsonMap candidate, JsonMap job) {
+class CompatibilityFactorScore {
+  const CompatibilityFactorScore(this.label, this.score, this.weight);
+
+  final String label;
+  final int? score;
+  final int weight;
+}
+
+List<CompatibilityFactorScore> compatibilityFactors(
+  JsonMap candidate,
+  JsonMap job,
+) {
   final assessment = job['semanticAssessment'] is Map
       ? Map<String, dynamic>.from(job['semanticAssessment'] as Map)
       : (candidate['semanticAssessments'] is Map &&
@@ -118,22 +129,26 @@ int compatibilityScore(JsonMap candidate, JsonMap job) {
       : (preferenceScores.reduce((a, b) => a + b) / preferenceScores.length)
             .round();
 
-  final factors = <(int?, double)>[
-    (skillScore, .35),
-    (experienceScore, .25),
-    (educationScore, .15),
-    (salaryScore, .15),
-    (preferenceScore, .10),
+  return [
+    CompatibilityFactorScore('Habilidades e competências', skillScore, 35),
+    CompatibilityFactorScore('Experiência profissional', experienceScore, 25),
+    CompatibilityFactorScore('Formação acadêmica', educationScore, 15),
+    CompatibilityFactorScore('Compatibilidade salarial', salaryScore, 15),
+    CompatibilityFactorScore('Preferências de trabalho', preferenceScore, 10),
   ];
+}
+
+int compatibilityScore(JsonMap candidate, JsonMap job) {
+  final factors = compatibilityFactors(candidate, job);
   final coverage = factors
-      .where((factor) => factor.$1 != null)
-      .fold<double>(0, (sum, factor) => sum + factor.$2);
+      .where((factor) => factor.score != null)
+      .fold<int>(0, (sum, factor) => sum + factor.weight);
   if (coverage == 0) return 0;
   return (factors.fold<double>(
             0,
-            (sum, factor) => sum + (factor.$1 ?? 0) * factor.$2,
+            (sum, factor) => sum + (factor.score ?? 0) * factor.weight / 100,
           ) /
-          coverage)
+          (coverage / 100))
       .round();
 }
 

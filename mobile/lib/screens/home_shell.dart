@@ -917,6 +917,55 @@ class _CandidateJobsTabState extends State<CandidateJobsTab> {
   }
 }
 
+class _CompatibilityBreakdown extends StatelessWidget {
+  const _CompatibilityBreakdown({
+    required this.factors,
+    this.initiallyExpanded = false,
+  });
+
+  final List<CompatibilityFactorScore> factors;
+  final bool initiallyExpanded;
+
+  @override
+  Widget build(BuildContext context) => ExpansionTile(
+    initiallyExpanded: initiallyExpanded,
+    tilePadding: EdgeInsets.zero,
+    childrenPadding: const EdgeInsets.only(bottom: 8),
+    title: const Text('Pesos por critério'),
+    children: factors
+        .map(
+          (factor) => Padding(
+            padding: const EdgeInsets.only(bottom: 12),
+            child: Column(
+              children: [
+                Row(
+                  children: [
+                    Expanded(child: Text(factor.label)),
+                    Text('Peso ${factor.weight}%'),
+                    const SizedBox(width: 14),
+                    SizedBox(
+                      width: 44,
+                      child: Text(
+                        factor.score == null ? 'N/D' : '${factor.score}%',
+                        textAlign: TextAlign.end,
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 5),
+                LinearProgressIndicator(
+                  value: (factor.score ?? 0) / 100,
+                  minHeight: 5,
+                  borderRadius: BorderRadius.circular(5),
+                ),
+              ],
+            ),
+          ),
+        )
+        .toList(),
+  );
+}
+
 void _showJobDetails(BuildContext context, JsonMap user, JobKeepJob job) {
   final score = compatibilityScore(user, job.data);
   showModalBottomSheet<void>(
@@ -958,8 +1007,12 @@ void _showJobDetails(BuildContext context, JsonMap user, JobKeepJob job) {
                 ),
               ),
               Text(
-                'Habilidades 35% · experiência 25% · formação 15% · salário 15% · preferências 10%. Cobertura avaliada: ${compatibilityCoverage(user, job.data)}%. Dados ausentes não entram na nota.',
+                'Pesos-base por critério. N/D não entra na nota. Cobertura avaliada: ${compatibilityCoverage(user, job.data)}%.',
                 style: Theme.of(context).textTheme.bodySmall,
+              ),
+              _CompatibilityBreakdown(
+                factors: compatibilityFactors(user, job.data),
+                initiallyExpanded: true,
               ),
               const SizedBox(height: 12),
               Text(job.description),
@@ -2072,6 +2125,13 @@ class CompanyCandidatesTab extends StatelessWidget {
                           fontWeight: FontWeight.w700,
                         ),
                       ),
+                      if (selected != null)
+                        _CompatibilityBreakdown(
+                          factors: compatibilityFactors(
+                            candidate,
+                            selected.data,
+                          ),
+                        ),
                       if (person.location.isNotEmpty) Text(person.location),
                       if (application != null) ...[
                         const SizedBox(height: 10),

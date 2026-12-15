@@ -400,9 +400,10 @@ export function CandidateDetailsPage() {
             {compatibility && job && (
               <div className="candidate-compatibility-summary">
                 <b>{compatibility.score}% compatível com {job.title}</b>
+                <small>Pesos-base por critério; dados ausentes ficam fora do cálculo. Cobertura avaliada: {compatibility.coverage}%.</small>
                 {compatibility.factors.map((factor) => (
                   <p key={factor.label}>
-                    {factor.label}: {factor.score === null ? "sem dados" : `${factor.score}%`} — {factor.note}
+                    {factor.label} (peso {factor.weight}%): {factor.score === null ? "sem dados" : `${factor.score}%`} — {factor.note}
                   </p>
                 ))}
                 {!!compatibility.recommendations.length && (

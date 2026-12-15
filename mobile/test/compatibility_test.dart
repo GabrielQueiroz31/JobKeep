@@ -147,4 +147,35 @@ void main() {
       expect(score, 63);
     },
   );
+  test('detalhamento de compatibilidade retorna peso e nota por critério', () {
+    final factors = compatibilityFactors(
+      {
+        'skills': ['React'],
+        'experience': '2 anos',
+        'education': 'Design',
+        'salaryMin': 4000,
+        'salaryMax': 6000,
+        'workMode': 'Remoto',
+        'preferredAreas': ['Design'],
+      },
+      {
+        'requirements': 'React, TypeScript',
+        'experienceYears': 4,
+        'education': 'Design',
+        'salaryMin': 3000,
+        'salaryMax': 5000,
+        'mode': 'Remoto',
+        'area': 'Design',
+      },
+    );
+
+    expect(factors.map((factor) => factor.weight).toList(), [
+      35,
+      25,
+      15,
+      15,
+      10,
+    ]);
+    expect(factors.every((factor) => factor.score != null), isTrue);
+  });
 }

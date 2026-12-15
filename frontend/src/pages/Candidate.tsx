@@ -261,7 +261,7 @@ export function JobDetailPage() {
           <div className="compatibility-factors">
             {compatibility.factors.map((factor) => (
               <div className="factor-row" key={factor.label}>
-                <span>{factor.label}</span>
+                <span className="factor-label">{factor.label}<small>Peso-base {factor.weight}%</small></span>
                 <div className="factor-track">
                   <span style={{ width: `${factor.score ?? 0}%` }} />
                 </div>
