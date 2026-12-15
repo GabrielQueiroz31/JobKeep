@@ -16,7 +16,7 @@
   },
   "dependencies": {
     "@vitejs/plugin-react": "latest",
-    "bcryptjs": "^3.0.2",
+    "bcrypt": "^6.0.0",
     "cors": "^2.8.5",
     "dotenv": "^16.6.1",
     "express": "^5.1.0",

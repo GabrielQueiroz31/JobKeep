@@ -1,4 +1,4 @@
-import bcrypt from "bcryptjs";
+import bcrypt from "bcrypt";
 import { pool } from "./db.js";
 import { calculateCompatibility, MINIMUM_MATCH_SCORE } from "./compatibility.js";
 

@@ -2,7 +2,7 @@ import "dotenv/config";
 import { randomUUID, createHash } from "node:crypto";
 import express from "express";
 import cors from "cors";
-import bcrypt from "bcryptjs";
+import bcrypt from "bcrypt";
 import jwt from "jsonwebtoken";
 import { pool } from "./db.js";
 import { seedDemo } from "./seed.js";

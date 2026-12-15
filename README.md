@@ -332,7 +332,7 @@ O sistema deve realizar as seguintes funções principais:
 #### Módulo de Segurança e Privacidade
 | ID | Título | Descrição | Prioridade |
 | :--- | :--- | :--- | :--- |
-| **RNF05** | Criptografia de Senhas | As senhas dos usuários nunca devem ser salvas em texto limpo. O sistema utiliza hash **bcrypt** (custo 12, pacote `bcryptjs`) antes de gravá-las no banco. A autenticação ainda requer revisão antes de ir para produção. | Alta |
+| **RNF05** | Criptografia de Senhas | As senhas dos usuários nunca devem ser salvas em texto limpo. O sistema utiliza hash **bcrypt** (custo 12, pacote `bcrypt`) antes de gravá-las no banco. A autenticação ainda requer revisão antes de ir para produção. | Alta |
 | **RNF06** | Comunicação Segura | A comunicação entre cliente e servidor deve ser segura. Em desenvolvimento a API local usa HTTP; em produção deverá usar HTTPS. O CORS da API é restrito à origem configurada em `WEB_ORIGIN`. | Alta |
 | **RNF07** | Proteção de Dados e LGPD | O sistema deve respeitar os princípios da LGPD. Há exclusão de conta com remoção em cascata, exportação dos dados do perfil e controle de acesso por perfil (RN05 e RN07); uma avaliação de privacidade é necessária antes de produção. | Alta |
 ---
