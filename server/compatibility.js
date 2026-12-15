@@ -7,7 +7,7 @@ export const COMPATIBILITY_WEIGHTS = Object.freeze({
 });
 
 export const MINIMUM_MATCH_SCORE = 50;
-export const MINIMUM_INTEREST_COMPATIBILITY_SCORE = 60;
+export const MINIMUM_INTEREST_COMPATIBILITY_SCORE = 50;
 
 function list(value) {
   if (Array.isArray(value)) return value;

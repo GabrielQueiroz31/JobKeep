@@ -8,7 +8,7 @@ export const COMPATIBILITY_WEIGHTS = {
   preferences: 10,
 } as const;
 
-export const MINIMUM_INTEREST_COMPATIBILITY_SCORE = 60;
+export const MINIMUM_INTEREST_COMPATIBILITY_SCORE = 50;
 
 export interface CompatibilityFactor {
   label: string;

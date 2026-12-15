@@ -81,7 +81,7 @@ void main() {
     });
 
     expect(completion, 100);
-    expect(minimumInterestCompatibilityScore, 60);
+    expect(minimumInterestCompatibilityScore, 50);
   });
 
   test('perfil empresarial lista pendências e calcula cada item em 10%', () {

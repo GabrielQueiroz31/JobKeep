@@ -813,7 +813,7 @@ class _CandidateJobsTabState extends State<CandidateJobsTab> {
             child: Padding(
               padding: EdgeInsets.all(14),
               child: Text(
-                'Para demonstrar interesse, cada vaga precisa ter pelo menos 60% de compatibilidade. Toque em “Tenho interesse” para ver a compatibilidade da vaga.',
+                'Para demonstrar interesse, cada vaga precisa ter pelo menos 50% de compatibilidade. Toque em “Tenho interesse” para ver a compatibilidade da vaga.',
               ),
             ),
           ),
@@ -1181,7 +1181,7 @@ class SavedJobsTab extends StatelessWidget {
         child: Padding(
           padding: EdgeInsets.all(14),
           child: Text(
-            'Para demonstrar interesse, cada vaga precisa ter pelo menos 60% de compatibilidade.',
+            'Para demonstrar interesse, cada vaga precisa ter pelo menos 50% de compatibilidade.',
           ),
         ),
       ),
