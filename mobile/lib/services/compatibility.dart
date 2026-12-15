@@ -28,7 +28,9 @@ List<CompatibilityFactorScore> compatibilityFactors(
   final requiredSkills = _stringList(job['requirements']);
   final candidateSkills = _stringList(candidate['skills']);
   final skillScore = requiredSkills.isEmpty
-      ? 100
+      ? candidateSkills.isNotEmpty || semanticSkills.isNotEmpty
+            ? 100
+            : null
       : candidateSkills.isEmpty && semanticSkills.isEmpty
       ? null
       : (requiredSkills
@@ -59,10 +61,10 @@ List<CompatibilityFactorScore> compatibilityFactors(
       levelYears[stringValue(job['level']).toLowerCase()] ??
       0;
   final candidateYears = _experienceYears(candidate);
-  final durationScore = targetYears == 0
-      ? 100
-      : candidateYears == null
+  final durationScore = candidateYears == null
       ? null
+      : targetYears == 0
+      ? 100
       : (candidateYears / targetYears * 100).round().clamp(0, 100);
   final relevance = intValue(assessment['experienceRelevance']);
   final experienceScore =
@@ -80,7 +82,9 @@ List<CompatibilityFactorScore> compatibilityFactors(
     ),
   ].join(' ').toLowerCase();
   final educationScore = educationRequirement.isEmpty
-      ? 100
+      ? educationText.trim().isEmpty
+            ? null
+            : 100
       : educationText.trim().isEmpty
       ? null
       : educationRequirement
@@ -147,52 +151,14 @@ int compatibilityScore(JsonMap candidate, JsonMap job) {
   return (factors.fold<double>(
             0,
             (sum, factor) => sum + (factor.score ?? 0) * factor.weight / 100,
-          ) /
-          (coverage / 100))
+          ))
       .round();
 }
 
 int compatibilityCoverage(JsonMap candidate, JsonMap job) {
-  final hasRequirements = _stringList(job['requirements']).isNotEmpty;
-  final hasSkills = _stringList(candidate['skills']).isNotEmpty;
-  final hasExperience =
-      stringValue(candidate['experience']).trim().isNotEmpty ||
-      _objectList(candidate['experiences']).isNotEmpty;
-  final hasTargetExperience =
-      _number(job['experienceYears']) != null ||
-      stringValue(job['level']).trim().isNotEmpty;
-  final hasEducationRequirement = stringValue(
-    job['education'],
-  ).trim().isNotEmpty;
-  final hasEducation =
-      stringValue(candidate['education']).trim().isNotEmpty ||
-      _objectList(candidate['educationItems']).isNotEmpty;
-  final hasSalary =
-      (_number(candidate['salaryMin']) ??
-              _legacySalaryRange(candidate['salary']).min) !=
-          null &&
-      (_number(candidate['salaryMax']) ??
-              _legacySalaryRange(candidate['salary']).max) !=
-          null &&
-      (_number(job['salaryMin']) ?? _legacySalaryRange(job['salary']).min) !=
-          null &&
-      (_number(job['salaryMax']) ?? _legacySalaryRange(job['salary']).max) !=
-          null;
-  final preferencesCount =
-      (stringValue(candidate['workMode']).trim().isNotEmpty ? 1 : 0) +
-      (_stringList(candidate['preferredAreas']).isNotEmpty ? 1 : 0) +
-      (stringValue(candidate['location']).trim().isNotEmpty &&
-              stringValue(job['location']).trim().isNotEmpty &&
-              stringValue(job['mode']).toLowerCase() != 'remoto'
-          ? 1
-          : 0);
-  var coverage = 0;
-  if (!hasRequirements || hasSkills) coverage += 35;
-  if (!hasTargetExperience || hasExperience) coverage += 25;
-  if (!hasEducationRequirement || hasEducation) coverage += 15;
-  if (hasSalary) coverage += 15;
-  if (preferencesCount > 0) coverage += 10;
-  return coverage;
+  return compatibilityFactors(candidate, job)
+      .where((factor) => factor.score != null)
+      .fold<int>(0, (sum, factor) => sum + factor.weight);
 }
 
 const int minimumInterestCompatibilityScore = 50;

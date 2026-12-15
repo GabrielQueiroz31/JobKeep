@@ -208,7 +208,7 @@ Após executar `npm run db:seed`, estas contas estarão disponíveis. Todas usam
 
 ### Compatibilidade, salário e confirmação de Match
 
-O percentual usa pesos de **35% para habilidades**, **25% para experiência**, **15% para formação**, **15% para salário** e **10% para preferências**. A nota final é normalizada pelos critérios avaliáveis: cada critério N/D fica fora da média e não aumenta nem reduz a nota. A cobertura mostra quanto do peso total foi avaliado. Por exemplo, se apenas habilidades forem avaliáveis e metade dos requisitos coincidir, a nota é 50% e a cobertura 35%.
+O percentual usa pesos de **35% para habilidades**, **25% para experiência**, **15% para formação**, **15% para salário** e **10% para preferências**. A nota final usa sempre o total de pesos: critérios sem dados no perfil ficam como N/D, não somam pontos, e reduzem a nota possível até que o candidato preencha as informações. A cobertura mostra separadamente quanto do peso total pôde ser comparado. Por exemplo, se apenas habilidades forem avaliáveis e metade dos requisitos coincidir, a nota é 18% (50% de 35%) e a cobertura é 35%.
 
 Candidatos e empresas podem informar faixas salariais mínima e máxima. A pontuação salarial compara a interseção das faixas: oferta contida na pretensão vale 100%, sobreposição parcial é proporcional e ausência de interseção vale 0%. A empresa pode marcar a faixa da vaga como confidencial; nesse caso, o valor não é exibido ao candidato.
 
@@ -400,13 +400,13 @@ O sistema deve realizar as seguintes funções principais:
 #### Detalhamento do Cálculo de Compatibilidade (RN22)
 | Critério | Peso | Regra de Pontuação |
 | :--- | :--- | :--- |
-| **Habilidades** | 35% | Percentual dos requisitos da vaga que correspondem a alguma habilidade do candidato, ignorando maiúsculas e acentos; exige que as palavras do requisito apareçam na habilidade. Sem requisitos vale 100; habilidades ausentes ficam N/D. |
+| **Habilidades** | 35% | Percentual dos requisitos da vaga que correspondem a alguma habilidade do candidato, ignorando maiúsculas e acentos; exige que as palavras do requisito apareçam na habilidade. Sem requisitos, habilidades informadas valem 100; se o perfil não informar habilidades, o critério fica N/D. |
 | **Experiência** | 25% | Razão entre os anos de experiência e os exigidos, limitada a 100. Considera o maior valor entre os anos informados e a união dos períodos cadastrados, sem contar períodos concomitantes duas vezes. O nível fornece os padrões (Estágio 0, Júnior 1, Pleno 3, Sênior 5, Especialista 7). Dados ausentes ficam N/D. |
-| **Formação** | 15% | Sem requisito vale 100. Uma palavra do requisito com mais de 3 letras encontrada no perfil vale 100; sem correspondência vale 0. Perfil ausente fica N/D. |
+| **Formação** | 15% | Sem requisito, formação informada vale 100; se o perfil não informar formação, o critério fica N/D. Com requisito, uma palavra com mais de 3 letras encontrada no perfil vale 100; sem correspondência vale 0. |
 | **Pretensão salarial** | 15% | Oferta dentro da pretensão vale 100; sobreposição parcial é proporcional à faixa oferecida; sem sobreposição vale 0. Dados ausentes ficam N/D. |
 | **Preferências** | 10% | Média da modalidade, área e localização informadas (compatível 100, incompatível 0; localização não se aplica a vagas remotas). Sem dados comparáveis fica N/D. |
 
-Os pesos totalizam 100%. A nota é calculada como a soma das contribuições dos critérios avaliados dividida pelo peso avaliado; N/D não entra na conta e a cobertura mostra esse peso avaliado. Para demonstrar interesse, o candidato precisa ter pelo menos 50% de compatibilidade com a vaga. Para criar um Match, além do interesse mútuo, o servidor exige pelo menos 50%. As implementações estão em `frontend/src/services/compatibility.ts`, `server/compatibility.js` e `mobile/lib/services/compatibility.dart`.
+Os pesos totalizam 100%. A nota é a soma das contribuições sobre o total de pesos; critérios N/D não somam pontos e a cobertura mostra quanto pôde ser avaliado. Para demonstrar interesse, o candidato precisa ter pelo menos 50% de compatibilidade com a vaga. Para criar um Match, além do interesse mútuo, o servidor exige pelo menos 50%. As implementações estão em `frontend/src/services/compatibility.ts`, `server/compatibility.js` e `mobile/lib/services/compatibility.dart`.
 
 ---
 

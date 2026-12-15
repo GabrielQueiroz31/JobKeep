@@ -202,7 +202,7 @@ export function calculateCompatibility(candidate: User, job: Job, semantic: { ma
     skills.some((skill) => skillMatches(required, skill)) || semanticSkills.has(required),
   );
   const skillsScore = !requiredSkills.length
-    ? 100
+    ? skills.length || semanticSkills.size ? 100 : null
     : !skills.length && !semanticSkills.size
       ? null
       : Math.round((matchedSkills.length / requiredSkills.length) * 100);
@@ -225,10 +225,10 @@ export function calculateCompatibility(candidate: User, job: Job, semantic: { ma
   };
   const targetYears = explicitYears ?? levelYears[job.level.toLocaleLowerCase("pt-BR")] ?? 0;
   const candidateYears = experienceYears(candidate);
-  const durationScore = targetYears === 0
-    ? 100
-    : candidateYears === null
-      ? null
+  const durationScore = candidateYears === null
+    ? null
+    : targetYears === 0
+      ? 100
       : Math.min(100, Math.round((candidateYears / targetYears) * 100));
   const relevance = typeof semantic.experienceRelevance === "number" ? Math.max(0, Math.min(100, semantic.experienceRelevance)) : null;
   const experienceScore = durationScore === null || relevance === null || targetYears === 0 ? durationScore : Math.round(durationScore * .7 + relevance * .3);
@@ -242,10 +242,10 @@ export function calculateCompatibility(candidate: User, job: Job, semantic: { ma
     ...objectList<{ course?: string; level?: string }>(candidate.educationItems).map((item) => `${item.course ?? ""} ${item.level ?? ""}`),
   ].join(" ").toLocaleLowerCase("pt-BR");
   const educationRequirement = (job.education ?? "").trim().toLocaleLowerCase("pt-BR");
-  const educationScore = !educationRequirement
-    ? 100
-    : !educationText.trim()
-      ? null
+  const educationScore = !educationText.trim()
+    ? null
+    : !educationRequirement
+      ? 100
       : educationRequirement.split(/[,/ ]+/).filter((word) => word.length > 3).some((word) => educationText.includes(word))
         ? 100
         : 0;
@@ -290,8 +290,6 @@ export function calculateCompatibility(candidate: User, job: Job, semantic: { ma
     { label: "Preferências de trabalho", score: preferenceScore, weight: COMPATIBILITY_WEIGHTS.preferences, note: preferenceScore === null ? "Informe modalidade e área de interesse para comparar." : "Considera modalidade, área e localização informadas." },
   ];
   const coverage = factors.reduce((sum, factor) => sum + (factor.score === null ? 0 : factor.weight), 0);
-  const score = coverage === 0
-    ? 0
-    : Math.round(factors.reduce((sum, factor) => sum + (factor.score ?? 0) * factor.weight, 0) / coverage);
+  const score = Math.round(factors.reduce((sum, factor) => sum + (factor.score ?? 0) * factor.weight, 0) / 100);
   return { score, coverage, factors, salary, recommendations };
 }

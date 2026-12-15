@@ -2,7 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:jobkeep/services/compatibility.dart';
 
 void main() {
-  test('perfil que atende aos requisitos recebe alta compatibilidade', () {
+  test('habilidades completas recebem pontuação integral no critério', () {
     final score = compatibilityScore(
       {
         'skills': ['React', 'TypeScript'],
@@ -10,7 +10,7 @@ void main() {
       {'requirements': 'React, TypeScript'},
     );
 
-    expect(score, 100);
+    expect(score, 35);
   });
 
   test('habilidades parciais reduzem a compatibilidade proporcionalmente', () {
@@ -21,7 +21,7 @@ void main() {
       {'requirements': 'React, TypeScript'},
     );
 
-    expect(score, 77);
+    expect(score, 18);
   });
 
   test('habilidades equivalentes reconhecidas pela IA contam no app', () {
@@ -36,7 +36,7 @@ void main() {
       },
     );
 
-    expect(score, 100);
+    expect(score, 35);
   });
 
   test('habilidades ignoram acentos e evitam coincidências por substring', () {
@@ -47,7 +47,7 @@ void main() {
       {'requirements': 'Análise de Dados, JavaScript'},
     );
 
-    expect(score, 77);
+    expect(score, 18);
   });
 
   test('a cobertura só inclui critérios que podem ser avaliados', () {
@@ -58,7 +58,23 @@ void main() {
       {'requirements': 'React, TypeScript'},
     );
 
-    expect(coverage, 75);
+    expect(coverage, 35);
+  });
+
+  test('perfil quase vazio nÃ£o recebe compatibilidade perfeita sÃ³ pela modalidade', () {
+    final candidate = {'workMode': 'Presencial'};
+    final job = {
+      'requirements': '',
+      'experienceYears': 0,
+      'level': 'EstÃ¡gio',
+      'education': '',
+      'mode': 'Presencial',
+      'area': '',
+      'location': '',
+    };
+
+    expect(compatibilityScore(candidate, job), 10);
+    expect(compatibilityCoverage(candidate, job), 10);
   });
 
   test('perfil atinge o mínimo de interesse pelos dez campos preenchidos', () {
@@ -114,7 +130,7 @@ void main() {
         {'salaryMin': 3000, 'salaryMax': 5000, 'mode': 'Remoto'},
       );
 
-      expect(score, 93);
+      expect(score, 18);
     },
   );
 
@@ -139,7 +155,7 @@ void main() {
       {'salary': 'R\$ 3.000 - 5.000', 'mode': 'Remoto'},
     );
 
-    expect(score, 93);
+    expect(score, 18);
   });
 
   test(

@@ -84,9 +84,9 @@ test("atendimento parcial de habilidades calcula a proporção exigida", () => {
   assert.equal(result.factors.skills, 50);
 });
 
-test("vaga sem exigência de experiência aceita candidato sem experiência", () => {
+test("experiência sem dados no perfil fica fora da cobertura", () => {
   const result = calculateCompatibility(candidate({ experience: undefined }), job({ experienceYears: 0, level: "Estágio" }));
-  assert.equal(result.factors.experience, 100);
+  assert.equal(result.factors.experience, null);
 });
 
 test("experiência abaixo do mínimo é pontuada proporcionalmente", () => {
@@ -100,7 +100,7 @@ test("todos os critérios atendidos permitem compatibilidade total e pesos somam
   assert.equal(Object.values(COMPATIBILITY_WEIGHTS).reduce((a, b) => a + b, 0), 1);
 });
 
-test("dados desconhecidos aparecem como N/D e não alteram os critérios avaliáveis", () => {
+test("dados desconhecidos aparecem como N/D e não somam pontos", () => {
   const result = calculateCompatibility({}, job());
   assert.equal(result.factors.skills, null);
   assert.equal(result.factors.salary, null);
@@ -108,14 +108,24 @@ test("dados desconhecidos aparecem como N/D e não alteram os critérios avaliá
   assert.equal(result.coverage, 0);
 });
 
-test("a nota é normalizada pela cobertura dos critérios conhecidos", () => {
+test("a nota conserva os pesos ausentes e mostra a cobertura separadamente", () => {
   const result = calculateCompatibility(
     { skills: ["Java", "Git"] },
     job({ requirements: "Java, Spring Boot, PostgreSQL, Git", experienceYears: 0, level: "Estágio", education: "", salaryMin: undefined, salaryMax: undefined, salary: "", mode: "", area: "", location: "" }),
   );
   assert.equal(result.factors.skills, 50);
-  assert.equal(result.coverage, 75);
-  assert.equal(result.score, 77);
+  assert.equal(result.coverage, 35);
+  assert.equal(result.score, 18);
+});
+
+test("perfil quase vazio nÃ£o recebe compatibilidade perfeita sÃ³ pela modalidade", () => {
+  const result = calculateCompatibility(
+    { workMode: "Presencial" },
+    job({ requirements: "", experienceYears: 0, level: "EstÃ¡gio", education: "", salaryMin: undefined, salaryMax: undefined, salary: "", mode: "Presencial", area: "", location: "" }),
+  );
+  assert.equal(result.factors.preferences, 100);
+  assert.equal(result.coverage, 10);
+  assert.equal(result.score, 10);
 });
 
 test("skills match without accents but do not match unrelated substrings", () => {
@@ -136,13 +146,14 @@ test("weights match the compatibility contract", () => {
   assert.deepEqual(COMPATIBILITY_WEIGHTS, { skills: 0.35, experience: 0.25, education: 0.15, salary: 0.15, preferences: 0.1 });
 });
 
-test("empty job requirements are treated as fully satisfied", () => {
+test("empty job requirements score 100 only when candidate skills are known", () => {
   assert.equal(calculateCompatibility(candidate(), job({ requirements: "" })).factors.skills, 100);
+  assert.equal(calculateCompatibility({}, job({ requirements: "" })).factors.skills, null);
 });
 
-test("missing education requirements do not penalize an empty candidate profile", () => {
+test("missing education data stays unknown even when the job has no requirement", () => {
   const result = calculateCompatibility(candidate({ education: "", educationItems: [] }), job({ education: "" }));
-  assert.equal(result.factors.education, 100);
+  assert.equal(result.factors.education, null);
 });
 
 test("overlapping experience periods are not double counted", () => {

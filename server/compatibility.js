@@ -108,7 +108,7 @@ export function calculateCompatibility(candidate, job, semantic = {}) {
   const semanticSkillMatches = new Set(Array.isArray(semantic.matchedSkills) ? semantic.matchedSkills : []);
   const matchedRequiredSkills = requiredSkills.filter((skill) => candidateSkills.some((candidateSkill) => skillMatches(skill, candidateSkill)) || semanticSkillMatches.has(skill));
   const skillScore = !requiredSkills.length
-    ? 100
+    ? candidateSkills.length || semanticSkillMatches.size ? 100 : null
     : !candidateSkills.length && !semanticSkillMatches.size
       ? null
       : Math.round(matchedRequiredSkills.length / requiredSkills.length * 100);
@@ -130,7 +130,11 @@ export function calculateCompatibility(candidate, job, semantic = {}) {
   const years = Math.max(experienceTexts ?? 0, totalMilliseconds / 31_557_600_000);
   const levelYears = { estágio: 0, junior: 1, "júnior": 1, pleno: 3, senior: 5, "sênior": 5, especialista: 7 };
   const targetYears = requiredYears ?? levelYears[String(job.level ?? "").toLocaleLowerCase("pt-BR")] ?? 0;
-  const durationScore = targetYears === 0 ? 100 : !knownExperience ? null : Math.min(100, Math.round(years / targetYears * 100));
+  const durationScore = !knownExperience
+    ? null
+    : targetYears === 0
+      ? 100
+      : Math.min(100, Math.round(years / targetYears * 100));
   const relevance = Number.isFinite(semantic.experienceRelevance) ? Math.max(0, Math.min(100, semantic.experienceRelevance)) : null;
   const experienceScore = durationScore === null || relevance === null || targetYears === 0
     ? durationScore
@@ -139,7 +143,11 @@ export function calculateCompatibility(candidate, job, semantic = {}) {
   const educationParts = [candidate.education ?? "", ...list(candidate.educationItems).filter((item) => item && typeof item === "object").map((item) => `${item.course ?? ""} ${item.level ?? ""}`)];
   const educationText = educationParts.join(" ").toLocaleLowerCase("pt-BR");
   const educationRequirement = String(job.education ?? "").trim().toLocaleLowerCase("pt-BR");
-  const educationScore = !educationRequirement ? 100 : !educationText.trim() ? null : educationRequirement.split(/[,/ ]+/).filter((word) => word.length > 3).some((word) => educationText.includes(word)) ? 100 : 0;
+  const educationScore = !educationText.trim()
+    ? null
+    : !educationRequirement
+      ? 100
+      : educationRequirement.split(/[,/ ]+/).filter((word) => word.length > 3).some((word) => educationText.includes(word)) ? 100 : 0;
 
   const salary = salaryCompatibility(candidate, job);
   const preferences = [];
@@ -166,10 +174,10 @@ export function calculateCompatibility(candidate, job, semantic = {}) {
     preferences: preferenceScore,
   };
   const coverage = Object.entries(scores).reduce((sum, [key, score]) => sum + (score === null ? 0 : COMPATIBILITY_WEIGHTS[key] * 100), 0);
-  const score = coverage === 0 ? 0 : Math.round(
+  const score = Math.round(
     Object.entries(scores).reduce((sum, [key, value]) =>
       sum + (value === null ? 0 : value) * COMPATIBILITY_WEIGHTS[key], 0,
-    ) / (coverage / 100),
+    ),
   );
   return { score, coverage, factors: scores, salary, matchedSkills: matchedRequiredSkills, experienceRelevance: relevance };
 }
