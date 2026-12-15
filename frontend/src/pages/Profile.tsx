@@ -50,15 +50,31 @@ function MonthYearFields({
   name,
   label,
   value = "",
+  allowFuture = false,
 }: {
   name: string;
   label: string;
   value?: string;
+  allowFuture?: boolean;
 }) {
   const [month, setMonth] = useState(value.split("-")[1] || "");
-  const [year, setYear] = useState(value.split("-")[0] || "");
+  const currentDate = new Date();
   const currentYear = new Date().getFullYear();
-  const years = Array.from({ length: 86 }, (_, index) => currentYear + 5 - index);
+  const maxYear = allowFuture ? currentYear + 5 : currentYear;
+  const initialYear = Number(value.split("-")[0]);
+  const [year, setYear] = useState(
+    initialYear && (allowFuture || initialYear <= currentYear)
+      ? String(initialYear)
+      : "",
+  );
+  const years = Array.from({ length: maxYear - (currentYear - 80) + 1 }, (_, index) => maxYear - index);
+  const monthOptions = [
+    "Janeiro", "Fevereiro", "Março", "Abril", "Maio", "Junho",
+    "Julho", "Agosto", "Setembro", "Outubro", "Novembro", "Dezembro",
+  ];
+  const allowedMonthCount = !allowFuture && Number(year) === currentYear
+    ? currentDate.getMonth() + 1
+    : 12;
 
   return (
     <label className="field month-year-field">
@@ -70,10 +86,7 @@ function MonthYearFields({
           onChange={(event) => setMonth(event.target.value)}
         >
           <option value="">Mês</option>
-          {[
-            "Janeiro", "Fevereiro", "Março", "Abril", "Maio", "Junho",
-            "Julho", "Agosto", "Setembro", "Outubro", "Novembro", "Dezembro",
-          ].map((month, index) => (
+          {monthOptions.slice(0, allowedMonthCount).map((month, index) => (
             <option key={month} value={String(index + 1).padStart(2, "0")}>
               {month}
             </option>
@@ -83,7 +96,13 @@ function MonthYearFields({
           id={`${name}-year`}
           aria-label={`${label}: ano`}
           value={year}
-          onChange={(event) => setYear(event.target.value)}
+          onChange={(event) => {
+            const nextYear = event.target.value;
+            setYear(nextYear);
+            if (!allowFuture && Number(nextYear) === currentYear && Number(month) > currentDate.getMonth() + 1) {
+              setMonth("");
+            }
+          }}
         >
           <option value="">Ano</option>
           {years.map((year) => (
@@ -98,6 +117,15 @@ function MonthYearFields({
       </div>
     </label>
   );
+}
+
+function isFutureMonth(value: string): boolean {
+  const match = value.match(/^(\d{4})-(\d{2})$/);
+  if (!match) return false;
+  const year = Number(match[1]);
+  const month = Number(match[2]);
+  const now = new Date();
+  return year > now.getFullYear() || (year === now.getFullYear() && month > now.getMonth() + 1);
 }
 
 export function ProfilePage() {
@@ -223,6 +251,10 @@ export function ProfilePage() {
   async function saveExperience(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const fields = new FormData(event.currentTarget);
+    if (isFutureMonth(String(fields.get("startDate") || ""))) {
+      setError("A data de início não pode estar no futuro.");
+      return;
+    }
     const item: Experience = {
       id: experienceEditor === "new" ? crypto.randomUUID() : experienceEditor!,
       role: String(fields.get("role")),
@@ -252,6 +284,10 @@ export function ProfilePage() {
   async function saveEducation(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const fields = new FormData(event.currentTarget);
+    if (isFutureMonth(String(fields.get("startDate") || ""))) {
+      setError("A data de início não pode estar no futuro.");
+      return;
+    }
     const item: Education = {
       id: educationEditor === "new" ? crypto.randomUUID() : educationEditor!,
       course: String(fields.get("course")),
@@ -1107,7 +1143,7 @@ export function ProfilePage() {
             </label>
             <div className="form-row">
               <MonthYearFields name="startDate" label="Início" value={experienceToEdit?.startDate} />
-              <MonthYearFields name="endDate" label="Fim" value={experienceToEdit?.endDate} />
+              <MonthYearFields name="endDate" label="Fim" value={experienceToEdit?.endDate} allowFuture />
             </div>
             <label className="field">
               <span>Localização</span>
@@ -1179,7 +1215,7 @@ export function ProfilePage() {
             </label>
             <div className="form-row">
               <MonthYearFields name="startDate" label="Início" value={educationToEdit?.startDate} />
-              <MonthYearFields name="endDate" label="Conclusão" value={educationToEdit?.endDate} />
+              <MonthYearFields name="endDate" label="Conclusão" value={educationToEdit?.endDate} allowFuture />
             </div>
             <div className="modal-actions">
               <Button

@@ -3060,6 +3060,32 @@ class _ProfileTabState extends State<ProfileTab> {
           ),
           FilledButton(
             onPressed: () {
+              if (controllers.containsKey('startDate')) {
+                final startDate = controllers['startDate']!.text.trim();
+                final parsedStart = RegExp(
+                  r'^(\d{4})-(\d{2})$',
+                ).firstMatch(startDate);
+                if (startDate.isNotEmpty) {
+                  final year = int.tryParse(parsedStart?.group(1) ?? '');
+                  final month = int.tryParse(parsedStart?.group(2) ?? '');
+                  final now = DateTime.now();
+                  if (year == null ||
+                      month == null ||
+                      month < 1 ||
+                      month > 12 ||
+                      year > now.year ||
+                      (year == now.year && month > now.month)) {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      const SnackBar(
+                        content: Text(
+                          'A data de inÃ­cio deve ser um mÃªs jÃ¡ iniciado.',
+                        ),
+                      ),
+                    );
+                    return;
+                  }
+                }
+              }
               final value = <String, dynamic>{
                 for (final entry in controllers.entries)
                   entry.key: entry.key == 'technologies'
