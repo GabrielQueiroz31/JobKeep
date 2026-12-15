@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:file_picker/file_picker.dart';
@@ -45,6 +46,7 @@ class _HomeShellState extends State<HomeShell> {
   late int _index;
   String? _selectedJobId;
   String? _shownMatchNoticeId;
+  bool _operationInProgress = false;
 
   @override
   void initState() {
@@ -135,13 +137,17 @@ class _HomeShellState extends State<HomeShell> {
   }
 
   Future<void> _run(Future<void> Function() action) async {
+    if (_operationInProgress) return;
+    setState(() => _operationInProgress = true);
     try {
       await action();
-      await widget.onRefresh();
+      if (mounted) unawaited(widget.onRefresh().catchError((_) {}));
     } on ApiException catch (error) {
       if (mounted) _message(error.message);
     } catch (_) {
       if (mounted) _message('Não foi possível concluir a operação.');
+    } finally {
+      if (mounted) setState(() => _operationInProgress = false);
     }
   }
 
@@ -438,7 +444,7 @@ class _HomeShellState extends State<HomeShell> {
         actions: [
           IconButton(
             tooltip: 'Atualizar dados',
-            onPressed: _refresh,
+            onPressed: _operationInProgress ? null : _refresh,
             icon: const Icon(Icons.refresh),
           ),
           Builder(
@@ -501,6 +507,12 @@ class _HomeShellState extends State<HomeShell> {
             ),
           ),
         ],
+        bottom: _operationInProgress
+            ? const PreferredSize(
+                preferredSize: Size.fromHeight(2),
+                child: LinearProgressIndicator(minHeight: 2),
+              )
+            : null,
       ),
       body: IndexedStack(index: _index, children: pages),
       bottomNavigationBar: NavigationBar(

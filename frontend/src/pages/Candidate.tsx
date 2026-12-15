@@ -43,6 +43,7 @@ function JobCard({
   const saved = data.savedJobs.includes(job.id);
   const interestLocked = match < MINIMUM_INTEREST_COMPATIBILITY_SCORE;
   const [saveError, setSaveError] = useState("");
+  const [savePending, setSavePending] = useState(false);
   const [showInterestGate, setShowInterestGate] = useState(false);
   const [responsePending, setResponsePending] = useState(false);
   const [responseError, setResponseError] = useState("");
@@ -62,11 +63,15 @@ function JobCard({
     }
   }
   async function toggleSavedSafely() {
+    if (savePending) return;
     setSaveError("");
+    setSavePending(true);
     try {
       await toggleSaved(job.id);
     } catch (requestError) {
       setSaveError(requestError instanceof Error ? requestError.message : "Não foi possível salvar a vaga.");
+    } finally {
+      setSavePending(false);
     }
   }
   return (
@@ -90,6 +95,7 @@ function JobCard({
           className={`save-job ${saved ? "saved" : ""}`}
           title={saved ? "Remover dos salvos" : "Salvar vaga"}
           aria-label={saved ? "Remover dos salvos" : "Salvar vaga"}
+          disabled={savePending}
           onClick={() => void toggleSavedSafely()}
         >
           <Bookmark size={18} fill={saved ? "currentColor" : "none"} />
@@ -180,6 +186,8 @@ export function JobDetailPage() {
   const [actionError, setActionError] = useState("");
   const [showInterestGate, setShowInterestGate] = useState(false);
   const [savingAction, setSavingAction] = useState(false);
+  const [savePending, setSavePending] = useState(false);
+  const actionInFlight = useRef(false);
   const foundJob = data.jobs.find((item) => item.id === jobId);
   if (!foundJob || !user) {
     return (
@@ -200,17 +208,23 @@ export function JobDetailPage() {
   const interestLocked = isCandidate && compatibilityScore < MINIMUM_INTEREST_COMPATIBILITY_SCORE;
   const saved = data.savedJobs.includes(job.id);
   async function toggleSavedSafely() {
+    if (savePending) return;
     setActionError("");
+    setSavePending(true);
     try {
       await toggleSaved(job.id);
     } catch (requestError) {
       setActionError(requestError instanceof Error ? requestError.message : "Não foi possível atualizar a vaga salva.");
+    } finally {
+      setSavePending(false);
     }
   }
   const interest = data.interests.find(
     (item) => item.userId === user.id && item.jobId === job.id,
   );
   async function respondAndReturn(action: "like" | "skip") {
+    if (actionInFlight.current) return;
+    actionInFlight.current = true;
     setActionError("");
     setSavingAction(true);
     try {
@@ -219,6 +233,7 @@ export function JobDetailPage() {
     } catch (requestError) {
       setActionError(requestError instanceof Error ? requestError.message : "Não foi possível registrar sua resposta.");
     } finally {
+      actionInFlight.current = false;
       setSavingAction(false);
     }
   }
@@ -248,6 +263,7 @@ export function JobDetailPage() {
             className={`save-job ${saved ? "saved" : ""}`}
             onClick={() => void toggleSavedSafely()}
             aria-label={saved ? "Remover vaga salva" : "Salvar vaga"}
+            disabled={savePending}
           >
             <Bookmark size={19} fill={saved ? "currentColor" : "none"} />
           </button>
@@ -358,7 +374,7 @@ export function JobDetailPage() {
                 disabled={savingAction}
                 onClick={() => void respondAndReturn("skip")}
               >
-                <X size={16} /> Não tenho interesse
+                <X size={16} /> {savingAction ? "Enviando..." : "Não tenho interesse"}
               </Button>
               <Button
                 disabled={savingAction}
@@ -368,7 +384,7 @@ export function JobDetailPage() {
                   else void respondAndReturn("like");
                 }}
               >
-                Tenho interesse <ArrowRight size={16} />
+                {savingAction ? "Enviando..." : "Tenho interesse"} <ArrowRight size={16} />
               </Button>
             </>
           )}

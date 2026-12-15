@@ -946,13 +946,17 @@ app.put("/api/jobs/:id/interest", auth("candidate"), async (req, res) => {
       [req.user.id, req.params.id, action],
     );
     let createdMatch = null;
+    let application = null;
     if (action === "like") {
-      await client.query(
+      const storedApplication = await client.query(
         `INSERT INTO applications (candidate_id, job_id)
          VALUES ($1, $2) ON CONFLICT (candidate_id, job_id)
-         DO UPDATE SET status = 'Enviada', updated_at = NOW()`,
+         DO UPDATE SET status = 'Enviada', updated_at = NOW()
+         RETURNING id, candidate_id AS "candidateId", job_id AS "jobId", status,
+           created_at AS "createdAt", updated_at AS "updatedAt"`,
         [req.user.id, req.params.id],
       );
+      application = storedApplication.rows[0] ?? null;
       createdMatch = await createMatchIfMutual(client, req.user.id, req.params.id);
       if (!createdMatch) {
         await client.query(
@@ -966,7 +970,7 @@ app.put("/api/jobs/:id/interest", auth("candidate"), async (req, res) => {
       }
     }
     await client.query("COMMIT");
-    res.json({ ok: true, match: createdMatch });
+    res.json({ ok: true, match: createdMatch, application });
   } catch (error) {
     await client.query("ROLLBACK").catch(() => {});
     safeError(error, res);

@@ -192,6 +192,7 @@ export function CompanyJobsPage() {
   );
   const [editing, setEditing] = useState<Job | null | false>(false);
   const [error, setError] = useState("");
+  const [savingJob, setSavingJob] = useState(false);
   const [logoPreview, setLogoPreview] = useState(user?.companyLogoUrl ?? "");
   const [bannerColor, setBannerColor] = useState(user?.companyBannerColor ?? "#4f46e5");
   const logoInput = useRef<HTMLInputElement>(null);
@@ -221,6 +222,7 @@ export function CompanyJobsPage() {
   }
   async function save(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
+    if (savingJob) return;
     const f = new FormData(e.currentTarget);
     const title = String(f.get("title")).trim();
     if (!title) {
@@ -241,6 +243,7 @@ export function CompanyJobsPage() {
       setError("Informe uma faixa salarial válida, sem valores negativos.");
       return;
     }
+    setSavingJob(true);
     try {
       await saveJob({
         id: editing ? editing.id : crypto.randomUUID(),
@@ -274,6 +277,8 @@ export function CompanyJobsPage() {
           ? saveError.message
           : "Falha ao salvar vaga.",
       );
+    } finally {
+      setSavingJob(false);
     }
   }
   const legacySalary = parseLegacySalaryRange(
@@ -526,12 +531,13 @@ export function CompanyJobsPage() {
                 <Button
                   type="button"
                   variant="secondary"
+                disabled={savingJob}
                   onClick={() => setEditing(false)}
                 >
                   Cancelar
                 </Button>
-                <Button type="submit">
-                  {editing ? "Salvar alterações" : "Publicar vaga"}{" "}
+                <Button type="submit" disabled={savingJob} aria-busy={savingJob}>
+                  {savingJob ? "Salvando..." : editing ? "Salvar alterações" : "Publicar vaga"}{" "}
                   <ArrowRight size={16} />
                 </Button>
               </div>

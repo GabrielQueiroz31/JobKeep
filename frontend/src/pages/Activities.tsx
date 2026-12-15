@@ -93,6 +93,7 @@ export function InterestedCandidatesPage() {
   const initialJobId = (location.state as { jobId?: string } | null)?.jobId;
   const [jobId, setJobId] = useState(initialJobId ?? jobs[0]?.id ?? "");
   const [error, setError] = useState("");
+  const [pendingCandidateId, setPendingCandidateId] = useState<string | null>(null);
   const selectedJob = jobs.find((job) => job.id === jobId);
   const interested = data.interests.filter(
     (item) => item.jobId === jobId && item.action === "like",
@@ -111,8 +112,9 @@ export function InterestedCandidatesPage() {
     .filter((item) => item.user);
 
   async function choose(candidateId: string, action: "like" | "skip") {
-    if (!selectedJob) return;
+    if (!selectedJob || pendingCandidateId) return;
     setError("");
+    setPendingCandidateId(candidateId);
     try {
       await respondToCandidate(candidateId, selectedJob.id, action);
     } catch (requestError) {
@@ -121,6 +123,8 @@ export function InterestedCandidatesPage() {
           ? requestError.message
           : "Não foi possível registrar a resposta.",
       );
+    } finally {
+      setPendingCandidateId(null);
     }
   }
 
@@ -235,9 +239,10 @@ export function InterestedCandidatesPage() {
                     )}
                     <Button
                       variant="secondary"
+                      disabled={pendingCandidateId === candidate.id}
                       onClick={() => void choose(candidate.id, "skip")}
                     >
-                      Passar
+                      {pendingCandidateId === candidate.id ? "Enviando..." : "Passar"}
                     </Button>
                     {data.matches.find(
                       (match) =>
@@ -265,8 +270,8 @@ export function InterestedCandidatesPage() {
                           : "Interesse registrado. Se o match não aparecer, atualize a página para sincronizar a conversa."}
                       </span>
                     ) : (
-                      <Button onClick={() => void choose(candidate.id, "like")}>
-                        {companyInterest?.action === "skip" ? "Reconsiderar perfil" : "Demonstrar interesse"} <Check size={15} />
+                      <Button disabled={pendingCandidateId === candidate.id} onClick={() => void choose(candidate.id, "like")}>
+                        {pendingCandidateId === candidate.id ? "Enviando..." : companyInterest?.action === "skip" ? "Reconsiderar perfil" : "Demonstrar interesse"} <Check size={15} />
                       </Button>
                     )}
                   </div>

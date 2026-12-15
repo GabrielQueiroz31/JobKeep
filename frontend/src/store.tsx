@@ -204,18 +204,28 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       },
       saveJob: async (job) => {
         const exists = data.jobs.some((item) => item.id === job.id);
-        await apiRequest(exists ? `/jobs/${job.id}` : "/jobs", {
+        const result = await apiRequest<{ job?: Job }>(exists ? `/jobs/${job.id}` : "/jobs", {
           method: exists ? "PUT" : "POST",
           body: JSON.stringify(job),
         });
-        await refresh();
+        const savedJob = result.job ?? job;
+        setData((current) => ({
+          ...current,
+          jobs: exists
+            ? current.jobs.map((item) => item.id === job.id ? savedJob : item)
+            : [savedJob, ...current.jobs],
+        }));
       },
       deleteJob: async (id) => {
         await apiRequest(`/jobs/${id}`, { method: "DELETE" });
-        await refresh();
+        setData((current) => ({
+          ...current,
+          jobs: current.jobs.filter((item) => item.id !== id),
+          savedJobs: current.savedJobs.filter((jobId) => jobId !== id),
+        }));
       },
       respond: async (jobId, action) => {
-        const result = await apiRequest<{ match: JobMatch | null }>(`/jobs/${jobId}/interest`, {
+        const result = await apiRequest<{ match: JobMatch | null; application?: Application | null }>(`/jobs/${jobId}/interest`, {
           method: "PUT",
           body: JSON.stringify({ action }),
         });
@@ -229,6 +239,17 @@ export function StoreProvider({ children }: { children: ReactNode }) {
             ],
           }));
         }
+        if (user) {
+          setData((current) => ({
+            ...current,
+            applications: action === "like" && result.application
+              ? [
+                  result.application,
+                  ...current.applications.filter((item) => !(item.candidateId === user.id && item.jobId === jobId)),
+                ]
+              : current.applications,
+          }));
+        }
         void refresh().catch(() => undefined);
       },
       toggleSaved: async (jobId) => {
@@ -236,37 +257,63 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         await apiRequest(`/jobs/${jobId}/saved`, {
           method: saved ? "DELETE" : "PUT",
         });
-        await refresh();
+        setData((current) => ({
+          ...current,
+          savedJobs: saved
+            ? current.savedJobs.filter((id) => id !== jobId)
+            : [...current.savedJobs, jobId],
+        }));
       },
       respondToCandidate: async (candidateId, jobId, action) => {
         const result = await apiRequest<{ match: JobMatch | null }>(`/jobs/${jobId}/company-interest`, {
           method: "PUT",
           body: JSON.stringify({ candidateId, action }),
         });
-        await refresh();
+        if (user) {
+          setData((current) => ({
+            ...current,
+            companyInterests: [
+              { companyId: user.id, candidateId, jobId, action, createdAt: new Date().toISOString() },
+              ...current.companyInterests.filter((item) => !(item.companyId === user.id && item.candidateId === candidateId && item.jobId === jobId)),
+            ],
+          }));
+        }
         if (result?.match) setNewMatch(result.match);
+        void refresh().catch(() => undefined);
       },
       updateApplication: async (id, status) => {
         await apiRequest(`/applications/${id}`, {
           method: "PATCH",
           body: JSON.stringify({ status }),
         });
-        await refresh();
+        setData((current) => ({
+          ...current,
+          applications: current.applications.map((item) => item.id === id ? { ...item, status, updatedAt: new Date().toISOString() } : item),
+        }));
       },
       sendMessage: async (matchId, content) => {
-        await apiRequest(`/matches/${matchId}/messages`, {
+        const result = await apiRequest<{ message: ChatMessage }>(`/matches/${matchId}/messages`, {
           method: "POST",
           body: JSON.stringify({ content }),
         });
-        await refresh();
+        setData((current) => ({
+          ...current,
+          messages: [...current.messages, result.message],
+        }));
       },
       markNotificationRead: async (id) => {
         await apiRequest(`/notifications/${id}/read`, { method: "PATCH" });
-        await refresh();
+        setData((current) => ({
+          ...current,
+          notifications: current.notifications.map((item) => item.id === id ? { ...item, read: true } : item),
+        }));
       },
       markAllNotificationsRead: async () => {
         await apiRequest("/notifications/read-all", { method: "POST" });
-        await refresh();
+        setData((current) => ({
+          ...current,
+          notifications: current.notifications.map((item) => ({ ...item, read: true })),
+        }));
       },
       deleteAccount: async () => {
         await apiRequest("/me", { method: "DELETE" });
@@ -278,15 +325,24 @@ export function StoreProvider({ children }: { children: ReactNode }) {
           method: "PATCH",
           body: JSON.stringify({ active }),
         });
-        await refresh();
+        setData((current) => ({
+          ...current,
+          users: current.users.map((item) => item.id === id ? { ...item, active } : item),
+        }));
       },
       adminDeleteUser: async (id) => {
         await apiRequest(`/admin/users/${id}`, { method: "DELETE" });
-        await refresh();
+        setData((current) => ({
+          ...current,
+          users: current.users.filter((item) => item.id !== id),
+        }));
       },
       adminDeleteJob: async (id) => {
         await apiRequest(`/admin/jobs/${id}`, { method: "DELETE" });
-        await refresh();
+        setData((current) => ({
+          ...current,
+          jobs: current.jobs.filter((item) => item.id !== id),
+        }));
       },
       restoreDemo: async () => {
         await apiRequest("/admin/demo/restore", { method: "POST" });
