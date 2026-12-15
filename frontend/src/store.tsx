@@ -210,8 +210,17 @@ export function StoreProvider({ children }: { children: ReactNode }) {
           method: "PUT",
           body: JSON.stringify({ action }),
         });
-        await refresh();
         if (result?.match) setNewMatch(result.match);
+        if (user) {
+          setData((current) => ({
+            ...current,
+            interests: [
+              ...current.interests.filter((item) => !(item.userId === user.id && item.jobId === jobId)),
+              { userId: user.id, jobId, action },
+            ],
+          }));
+        }
+        void refresh().catch(() => undefined);
       },
       toggleSaved: async (jobId) => {
         const saved = data.savedJobs.includes(jobId);

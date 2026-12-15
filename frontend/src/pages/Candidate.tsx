@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import {
   ArrowRight,
   ArrowLeft,
@@ -36,7 +36,7 @@ function JobCard({
 }: {
   job: Job;
   match: number;
-  onRespond: (action: "like" | "skip") => void;
+  onRespond: (action: "like" | "skip") => Promise<void>;
   responded?: string;
 }) {
   const { data, toggleSaved } = useStore();
@@ -44,6 +44,23 @@ function JobCard({
   const interestLocked = match < MINIMUM_INTEREST_COMPATIBILITY_SCORE;
   const [saveError, setSaveError] = useState("");
   const [showInterestGate, setShowInterestGate] = useState(false);
+  const [responsePending, setResponsePending] = useState(false);
+  const [responseError, setResponseError] = useState("");
+  const responseInFlight = useRef(false);
+  async function respondSafely(action: "like" | "skip") {
+    if (responseInFlight.current) return;
+    responseInFlight.current = true;
+    setResponsePending(true);
+    setResponseError("");
+    try {
+      await onRespond(action);
+    } catch (requestError) {
+      setResponseError(requestError instanceof Error ? requestError.message : "NÃ£o foi possível registrar sua resposta.");
+    } finally {
+      responseInFlight.current = false;
+      setResponsePending(false);
+    }
+  }
   async function toggleSavedSafely() {
     setSaveError("");
     try {
@@ -99,7 +116,7 @@ function JobCard({
           ))}
       </div>
       <div className="job-card-bottom">
-        {saveError && <span className="form-error">{saveError}</span>}
+        {(saveError || responseError) && <span className="form-error">{responseError || saveError}</span>}
         <span className="match-label">
           <span
             className="match-ring"
@@ -129,21 +146,24 @@ function JobCard({
             <Button
               variant="secondary"
               className="icon-action"
+              disabled={responsePending}
               title="Não tenho interesse"
               aria-label="Não tenho interesse"
-              onClick={() => onRespond("skip")}
+              onClick={() => void respondSafely("skip")}
             >
               <X size={17} />
             </Button>
             <Button
               className="interest-button"
+              disabled={responsePending}
+              aria-busy={responsePending}
               title={interestLocked ? `Esta vaga exige pelo menos ${MINIMUM_INTEREST_COMPATIBILITY_SCORE}% de compatibilidade para demonstrar interesse.` : undefined}
               onClick={() => {
                 if (interestLocked) setShowInterestGate(true);
-                else onRespond("like");
+                else void respondSafely("like");
               }}
             >
-              Tenho interesse <ArrowRight size={15} />
+              {responsePending ? "Enviando..." : <>Tenho interesse <ArrowRight size={15} /></>}
             </Button>
           </div>
         )}
