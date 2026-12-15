@@ -655,6 +655,7 @@ export function ChatPage() {
 
 export function NotificationsPage() {
   const { data, markAllNotificationsRead, markNotificationRead } = useStore();
+  const navigate = useNavigate();
   const [error, setError] = useState("");
   async function runNotificationAction(action: () => Promise<void>) {
     setError("");
@@ -662,6 +663,15 @@ export function NotificationsPage() {
       await action();
     } catch (requestError) {
       setError(requestError instanceof Error ? requestError.message : "Não foi possível atualizar as notificações.");
+    }
+  }
+  async function openMatchNotification(id: string, matchId: string) {
+    setError("");
+    try {
+      await markNotificationRead(id);
+      navigate(`/chat/${matchId}`);
+    } catch (requestError) {
+      setError(requestError instanceof Error ? requestError.message : "NÃ£o foi possÃ­vel abrir o match.");
     }
   }
   const unread = data.notifications.filter((item) => !item.read).length;
@@ -686,8 +696,17 @@ export function NotificationsPage() {
       <div className="notification-list">
         {data.notifications.map((item) => (
           <article
-            className={`notification-card card ${item.read ? "notification-read" : ""}`}
+            className={`notification-card card ${item.read ? "notification-read" : ""} ${item.matchId ? "notification-match-link" : ""}`}
             key={item.id}
+            role={item.matchId ? "link" : undefined}
+            tabIndex={item.matchId ? 0 : undefined}
+            onClick={() => item.matchId && void openMatchNotification(item.id, item.matchId)}
+            onKeyDown={(event) => {
+              if (item.matchId && (event.key === "Enter" || event.key === " ")) {
+                event.preventDefault();
+                void openMatchNotification(item.id, item.matchId);
+              }
+            }}
           >
             <span className={`notification-icon notification-${item.type}`}>
               <Bell size={17} />
@@ -695,6 +714,7 @@ export function NotificationsPage() {
             <div>
               <h2>{item.title}</h2>
               <p>{item.message}</p>
+              {item.matchId && <small className="notification-match-action">Abrir conversa <ArrowRight size={13} /></small>}
               <small>
                 {new Date(item.createdAt).toLocaleString("pt-BR", {
                   dateStyle: "short",
@@ -705,7 +725,10 @@ export function NotificationsPage() {
             {!item.read && (
               <button
                 className="text-action"
-                onClick={() => void runNotificationAction(() => markNotificationRead(item.id))}
+                onClick={(event) => {
+                  event.stopPropagation();
+                  void runNotificationAction(() => markNotificationRead(item.id));
+                }}
               >
                 Marcar lida
               </button>

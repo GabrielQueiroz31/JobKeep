@@ -51,6 +51,7 @@ void main() {
           api: ApiClient(),
           initialNotifications: const [],
           onChanged: () async {},
+          onOpenMatch: (_) {},
         ),
       ),
     );

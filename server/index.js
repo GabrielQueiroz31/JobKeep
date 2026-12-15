@@ -883,12 +883,18 @@ async function createMatchIfMutual(client, candidateId, jobId, requestedById = c
     [candidateId, companyId, jobId],
   );
   if (match.rowCount) {
-    const copy = `Você deu match para a vaga ${title}. Já podem conversar!`;
     const notifications = await client.query(
       `INSERT INTO notifications (user_id, title, message, type, match_id)
-       VALUES ($1, 'Novo match!', $2, 'match', $4), ($3, 'Novo match!', $2, 'match', $4)
+       VALUES ($1, 'Interesse aceito: é um Match!', $2, 'match', $5),
+         ($3, 'Novo match!', $4, 'match', $5)
        RETURNING id, user_id AS "userId"`,
-      [candidateId, copy, companyId, match.rows[0].id],
+      [
+        candidateId,
+        `A empresa aceitou seu interesse pela vaga ${title}. Vocês já podem conversar!`,
+        companyId,
+        `O candidato também demonstrou interesse pela vaga ${title}. Vocês já podem conversar!`,
+        match.rows[0].id,
+      ],
     );
     return { ...match.rows[0], notificationId: notifications.rows.find((item) => item.userId === requestedById)?.id };
   }
@@ -947,15 +953,17 @@ app.put("/api/jobs/:id/interest", auth("candidate"), async (req, res) => {
          DO UPDATE SET status = 'Enviada', updated_at = NOW()`,
         [req.user.id, req.params.id],
       );
-      await client.query(
-        `INSERT INTO notifications (user_id, title, message, type)
-         VALUES ($1, 'Novo interesse', $2, 'application')`,
-        [
-          job.rows[0].companyId,
-          `Uma pessoa demonstrou interesse em ${job.rows[0].title}.`,
-        ],
-      );
       createdMatch = await createMatchIfMutual(client, req.user.id, req.params.id);
+      if (!createdMatch) {
+        await client.query(
+          `INSERT INTO notifications (user_id, title, message, type)
+           VALUES ($1, 'Novo interesse', $2, 'application')`,
+          [
+            job.rows[0].companyId,
+            `Uma pessoa demonstrou interesse em ${job.rows[0].title}.`,
+          ],
+        );
+      }
     }
     await client.query("COMMIT");
     res.json({ ok: true, match: createdMatch });
@@ -1008,15 +1016,23 @@ app.put("/api/jobs/:id/company-interest", auth("company"), async (req, res) => {
     );
     let createdMatch = null;
     if (action === "like") {
-      await client.query(
-        `INSERT INTO notifications (user_id, title, message, type)
-         VALUES ($1, 'A empresa se interessou pelo seu perfil', $2, 'job')`,
-        [
-          candidateId,
-          `A empresa demonstrou interesse em você para ${job.rows[0].title}.`,
-        ],
-      );
       createdMatch = await createMatchIfMutual(client, candidateId, req.params.id, req.user.id);
+      if (!createdMatch) {
+        const existingMatch = await client.query(
+          "SELECT 1 FROM matches WHERE candidate_id = $1 AND job_id = $2",
+          [candidateId, req.params.id],
+        );
+        if (!existingMatch.rowCount) {
+          await client.query(
+            `INSERT INTO notifications (user_id, title, message, type)
+             VALUES ($1, 'A empresa se interessou pelo seu perfil', $2, 'job')`,
+            [
+              candidateId,
+              `A empresa demonstrou interesse em você para ${job.rows[0].title}.`,
+            ],
+          );
+        }
+      }
     }
     await client.query("COMMIT");
     res.json({ ok: true, match: createdMatch });

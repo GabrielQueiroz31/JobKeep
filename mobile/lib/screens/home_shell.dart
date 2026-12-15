@@ -175,6 +175,34 @@ class _HomeShellState extends State<HomeShell> {
     );
   }
 
+  void _openMatch(String matchId) {
+    final matches = _list(
+      'matches',
+    ).where((item) => item['id'] == matchId).toList();
+    if (matches.isEmpty) {
+      _message(
+        'NÃ£o foi possÃ­vel encontrar esta conversa. Atualize os dados e tente novamente.',
+      );
+      return;
+    }
+    final match = JobKeepMatch(matches.first);
+    final jobs = _list(
+      'jobs',
+    ).where((item) => item['id'] == match.jobId).toList();
+    final jobData = jobs.isEmpty ? null : jobs.first;
+    final candidates = _list(
+      'users',
+    ).where((item) => item['id'] == match.candidateId).toList();
+    final candidate = candidates.isEmpty ? null : candidates.first;
+    final otherName = _user.isCompany
+        ? stringValue(candidate?['name'], 'Novo talento')
+        : stringValue(jobData?['company'], 'Empresa');
+    final title = jobData == null
+        ? 'esta oportunidade'
+        : JobKeepJob(jobData).title;
+    _showChat(match, otherName, title);
+  }
+
   @override
   Widget build(BuildContext context) {
     final jobs = _list('jobs').map(JobKeepJob.new).toList();
@@ -426,6 +454,7 @@ class _HomeShellState extends State<HomeShell> {
                       api: widget.api,
                       initialNotifications: _list('notifications'),
                       onChanged: _refresh,
+                      onOpenMatch: _openMatch,
                     ),
                   ),
                 ),

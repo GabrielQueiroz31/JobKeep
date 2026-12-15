@@ -8,12 +8,14 @@ class NotificationsScreen extends StatefulWidget {
     required this.api,
     required this.initialNotifications,
     required this.onChanged,
+    required this.onOpenMatch,
     super.key,
   });
 
   final ApiClient api;
   final List<JsonMap> initialNotifications;
   final Future<void> Function() onChanged;
+  final void Function(String matchId) onOpenMatch;
 
   @override
   State<NotificationsScreen> createState() => _NotificationsScreenState();
@@ -44,6 +46,23 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
       if (mounted) _showMessage(error.message);
     } finally {
       if (mounted) setState(() => _markingId = null);
+    }
+  }
+
+  Future<void> _openMatchNotification(JsonMap notification) async {
+    final matchId = stringValue(notification['matchId']);
+    if (matchId.isEmpty) return;
+    final id = stringValue(notification['id']);
+    try {
+      if (notification['read'] != true) {
+        await widget.api.patch('/notifications/$id/read');
+        await widget.onChanged();
+      }
+      if (!mounted) return;
+      Navigator.of(context).pop();
+      widget.onOpenMatch(matchId);
+    } on ApiException catch (error) {
+      if (mounted) _showMessage(error.message);
     }
   }
 
@@ -116,9 +135,13 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                 itemBuilder: (context, index) {
                   final notification = _notifications[index];
                   final id = stringValue(notification['id']);
+                  final matchId = stringValue(notification['matchId']);
                   final read = notification['read'] == true;
                   return Card(
                     child: ListTile(
+                      onTap: matchId.isEmpty
+                          ? null
+                          : () => _openMatchNotification(notification),
                       leading: CircleAvatar(
                         backgroundColor: read
                             ? const Color(0xFFF1F3F7)
@@ -160,7 +183,9 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                           ],
                         ),
                       ),
-                      trailing: read
+                      trailing: matchId.isNotEmpty
+                          ? const Icon(Icons.arrow_forward_rounded)
+                          : read
                           ? null
                           : IconButton(
                               tooltip: 'Marcar como lida',

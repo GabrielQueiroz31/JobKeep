@@ -2916,6 +2916,25 @@ a {
 .notification-card {
   align-items: flex-start;
 }
+.notification-match-link {
+  cursor: pointer;
+  transition: border-color 160ms ease, box-shadow 160ms ease, transform 160ms ease;
+}
+.notification-match-link:hover,
+.notification-match-link:focus-visible {
+  border-color: #b9b8ff;
+  box-shadow: 0 8px 22px rgb(52 67 122 / 9%);
+  outline: none;
+  transform: translateY(-1px);
+}
+.notification-match-action {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin: 2px 0 6px;
+  color: #4d55d7;
+  font-weight: 700;
+}
 .notification-read {
   opacity: 0.72;
 }
