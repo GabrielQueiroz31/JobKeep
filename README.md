@@ -185,24 +185,24 @@ cd mobile
 flutter analyze
 flutter test
 flutter build apk --dart-define=API_BASE_URL=https://SUA-API/api/
-| **Empresa (tecnologia)** | `marcos@demo.jobkeep.local` |
-| **Empresa (saúde)** | `carla@demo.jobkeep.local` |
-| **Empresa (logística)** | `diego@demo.jobkeep.local` |
-| **Empresa (jurídico)** | `beatriz@demo.jobkeep.local` |
-| **Empresa (RH)** | `paula@demo.jobkeep.local` |
 ```
 
-### Passo 6: Informações de Entrada
-Utilize essas informações para entrar no sistema (disponíveis após o `npm run db:seed`). Todas as contas de demonstração usam a mesma senha.
+### Passo 6: Logins de demonstração
+Após executar `npm run db:seed`, estas contas estarão disponíveis. Todas usam a senha `JobKeep123!`.
 
-| Perfil | E-mail |
-| :--- | :--- |
-| **Candidato** | `mariana@demo.jobkeep.local` |
-| **Candidato** (sem match inicial) | `rafael@demo.jobkeep.local` |
-| **Empresa** | `ana@demo.jobkeep.local` |
-| **Administrador** | `admin@demo.jobkeep.local` |
+| Perfil | Conta | E-mail de login |
+| :--- | :--- | :--- |
+| Candidato | Mariana Costa | `mariana@demo.jobkeep.local` |
+| Candidato | Rafael Almeida | `rafael@demo.jobkeep.local` |
+| Empresa | Nubank (Ana Oliveira) | `ana@demo.jobkeep.local` |
+| Empresa | Nexo Tecnologia (Marcos Lima) | `marcos@demo.jobkeep.local` |
+| Empresa | Viva Saúde (Carla Mendes) | `carla@demo.jobkeep.local` |
+| Empresa | VerdeLog (Diego Santos) | `diego@demo.jobkeep.local` |
+| Empresa | Atlas Legal (Beatriz Rocha) | `beatriz@demo.jobkeep.local` |
+| Empresa | Gente & Gestão (Paula Ferreira) | `paula@demo.jobkeep.local` |
+| Administrador | Admin JobKeep | `admin@demo.jobkeep.local` |
 
-**Senha**: `JobKeep123!`
+**Senha para todas as contas:** `JobKeep123!`
 
 > **Roteiro rápido para testar o match:** entre como **Ana (Empresa)**, acesse *Candidatos*, selecione a vaga **UX Researcher Pleno** e demonstre interesse em **Rafael**. Como ele já havia demonstrado interesse na vaga, o match é criado e o chat é liberado para as duas contas. O match entre Mariana e Ana já existe nos dados de demonstração.
 
