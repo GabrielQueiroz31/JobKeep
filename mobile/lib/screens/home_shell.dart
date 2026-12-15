@@ -44,17 +44,95 @@ class HomeShell extends StatefulWidget {
 class _HomeShellState extends State<HomeShell> {
   late int _index;
   String? _selectedJobId;
+  String? _shownMatchNoticeId;
 
   @override
   void initState() {
     super.initState();
     _index = widget.showProfileOnboarding ? 4 : 0;
+    WidgetsBinding.instance.addPostFrameCallback((_) => _showPendingMatch());
+  }
+
+  @override
+  void didUpdateWidget(covariant HomeShell oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (!identical(oldWidget.bootstrap, widget.bootstrap)) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => _showPendingMatch());
+    }
   }
 
   JobKeepUser get _user =>
       JobKeepUser(Map<String, dynamic>.from(widget.bootstrap['user'] as Map));
 
   List<JsonMap> _list(String key) => mapList(widget.bootstrap[key]);
+
+  Future<void> _showPendingMatch() async {
+    if (!mounted) return;
+    final notices = _list('notifications')
+        .where(
+          (item) =>
+              item['type'] == 'match' &&
+              item['read'] != true &&
+              stringValue(item['matchId']).isNotEmpty,
+        )
+        .toList();
+    final notice = notices.isEmpty ? null : notices.first;
+    if (notice == null || notice['id'] == _shownMatchNoticeId) return;
+    final matches = _list(
+      'matches',
+    ).where((item) => item['id'] == notice['matchId']).toList();
+    final matchData = matches.isEmpty ? null : matches.first;
+    if (matchData == null) return;
+    _shownMatchNoticeId = stringValue(notice['id']);
+    final match = JobKeepMatch(matchData);
+    final jobs = _list(
+      'jobs',
+    ).where((item) => item['id'] == match.jobId).toList();
+    final jobData = jobs.isEmpty ? null : jobs.first;
+    final candidates = _list(
+      'users',
+    ).where((item) => item['id'] == match.candidateId).toList();
+    final candidateData = candidates.isEmpty ? null : candidates.first;
+    final job = jobData == null ? null : JobKeepJob(jobData);
+    final otherName = _user.isCompany
+        ? stringValue(candidateData?['name'], 'Novo talento')
+        : stringValue(jobData?['company'], 'Empresa');
+    final title = job?.title ?? 'esta oportunidade';
+    final openChat = await showDialog<bool>(
+      context: context,
+      barrierDismissible: false,
+      builder: (dialogContext) => AlertDialog(
+        icon: const Icon(
+          Icons.favorite_rounded,
+          color: Color(0xFF6036D9),
+          size: 36,
+        ),
+        title: const Text('É um Match!'),
+        content: Text(
+          'Você e $otherName demonstraram interesse para $title. Já podem conversar!',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text('Agora não'),
+          ),
+          FilledButton.icon(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            icon: const Icon(Icons.chat_bubble_outline),
+            label: const Text('Abrir conversa'),
+          ),
+        ],
+      ),
+    );
+    if (!mounted) return;
+    try {
+      await widget.api.patch('/notifications/${notice['id']}/read');
+      await widget.onRefresh();
+    } on ApiException catch (error) {
+      if (mounted) _message(error.message);
+    }
+    if (openChat == true && mounted) _showChat(match, otherName, title);
+  }
 
   Future<void> _run(Future<void> Function() action) async {
     try {

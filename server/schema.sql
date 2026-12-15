@@ -156,9 +156,11 @@ CREATE TABLE IF NOT EXISTS notifications (
   title TEXT NOT NULL,
   message TEXT NOT NULL,
   type TEXT NOT NULL CHECK (type IN ('match', 'message', 'application', 'job', 'system')),
+  match_id UUID REFERENCES matches(id) ON DELETE CASCADE,
   read BOOLEAN NOT NULL DEFAULT FALSE,
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
+ALTER TABLE notifications ADD COLUMN IF NOT EXISTS match_id UUID REFERENCES matches(id) ON DELETE CASCADE;
 
 CREATE TABLE IF NOT EXISTS compatibility_assessments (
   candidate_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,

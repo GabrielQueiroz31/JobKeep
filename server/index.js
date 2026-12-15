@@ -286,7 +286,7 @@ app.get("/api/bootstrap", auth(), async (req, res) => {
       [req.user.id],
     );
     for (const interest of mutualInterests.rows) {
-      await createMatchIfMutual(pool, interest.candidateId, interest.jobId);
+      await createMatchIfMutual(pool, interest.candidateId, interest.jobId, req.user.id);
     }
 
     const jobs = await pool.query(
@@ -349,7 +349,7 @@ app.get("/api/bootstrap", auth(), async (req, res) => {
     );
     const notifications = await pool.query(
       `SELECT id, user_id AS "userId", title, message, type, read,
-        created_at AS "createdAt" FROM notifications
+        match_id AS "matchId", created_at AS "createdAt" FROM notifications
        WHERE user_id = $1 ORDER BY created_at DESC LIMIT 100`,
       [req.user.id],
     );
@@ -821,7 +821,7 @@ app.delete("/api/jobs/:id", auth("company"), async (req, res) => {
   }
 });
 
-async function createMatchIfMutual(client, candidateId, jobId) {
+async function createMatchIfMutual(client, candidateId, jobId, requestedById = candidateId) {
   const result = await client.query(
     `SELECT j.company_id AS "companyId", j.title,
         c.skills, c.salary, c.salary_min AS "salaryMin", c.salary_max AS "salaryMax",
@@ -884,11 +884,13 @@ async function createMatchIfMutual(client, candidateId, jobId) {
   );
   if (match.rowCount) {
     const copy = `Você deu match para a vaga ${title}. Já podem conversar!`;
-    await client.query(
-      `INSERT INTO notifications (user_id, title, message, type)
-       VALUES ($1, 'Novo match!', $2, 'match'), ($3, 'Novo match!', $2, 'match')`,
-      [candidateId, copy, companyId],
+    const notifications = await client.query(
+      `INSERT INTO notifications (user_id, title, message, type, match_id)
+       VALUES ($1, 'Novo match!', $2, 'match', $4), ($3, 'Novo match!', $2, 'match', $4)
+       RETURNING id, user_id AS "userId"`,
+      [candidateId, copy, companyId, match.rows[0].id],
     );
+    return { ...match.rows[0], notificationId: notifications.rows.find((item) => item.userId === requestedById)?.id };
   }
   return match.rows[0] ?? null;
 }
@@ -1014,7 +1016,7 @@ app.put("/api/jobs/:id/company-interest", auth("company"), async (req, res) => {
           `A empresa demonstrou interesse em você para ${job.rows[0].title}.`,
         ],
       );
-      createdMatch = await createMatchIfMutual(client, candidateId, req.params.id);
+      createdMatch = await createMatchIfMutual(client, candidateId, req.params.id, req.user.id);
     }
     await client.query("COMMIT");
     res.json({ ok: true, match: createdMatch });

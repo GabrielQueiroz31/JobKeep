@@ -131,6 +131,7 @@ export interface JobMatch {
   companyId: string;
   jobId: string;
   createdAt: string;
+  notificationId?: string;
 }
 
 export interface ChatMessage {
@@ -148,6 +149,7 @@ export interface AppNotification {
   message: string;
   type: "match" | "message" | "application" | "job" | "system";
   read: boolean;
+  matchId?: string | null;
   createdAt: string;
 }
 

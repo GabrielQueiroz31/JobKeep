@@ -4,7 +4,7 @@ import { calculateCompatibility } from "../services/compatibility";
 import { useStore } from "../store";
 
 export function MatchCelebration() {
-  const { user, data, newMatch, clearNewMatch } = useStore();
+  const { user, data, newMatch, clearNewMatch, markNotificationRead } = useStore();
   const navigate = useNavigate();
   if (!newMatch || !user) return null;
   const activeMatch = newMatch;
@@ -22,16 +22,24 @@ export function MatchCelebration() {
       ? calculateCompatibility(activeUser, job, data.semanticAssessments.find((item) => item.candidateId === activeUser.id && item.jobId === job.id)).score
       : 0;
 
+  function acknowledgeMatch() {
+    const notificationId = activeMatch.notificationId ?? data.notifications.find(
+      (item) => item.type === "match" && item.matchId === activeMatch.id && !item.read,
+    )?.id;
+    clearNewMatch();
+    if (notificationId) void markNotificationRead(notificationId).catch(() => undefined);
+  }
+
   function openChat() {
     const matchId = activeMatch.id;
-    clearNewMatch();
+    acknowledgeMatch();
     navigate(`/chat/${matchId}`);
   }
 
   function continueExploring() {
     const destination = activeUser.role === "company" ? "/interested" : "/opportunities";
     const state = activeUser.role === "company" ? { jobId: activeMatch.jobId } : undefined;
-    clearNewMatch();
+    acknowledgeMatch();
     navigate(destination, { state });
   }
 

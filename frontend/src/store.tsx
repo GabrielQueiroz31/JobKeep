@@ -103,6 +103,15 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       semanticAssessments: result.semanticAssessments ?? [],
       session: sessionUser.id,
     });
+    const pendingMatchNotice = (result.notifications ?? []).find(
+      (item) => item.type === "match" && !item.read && item.matchId,
+    );
+    const pendingMatch = pendingMatchNotice
+      ? (result.matches ?? []).find((item) => item.id === pendingMatchNotice.matchId)
+      : undefined;
+    if (pendingMatch && pendingMatchNotice) {
+      setNewMatch((current) => current ?? { ...pendingMatch, notificationId: pendingMatchNotice.id });
+    }
   }, []);
 
   const loadSession = useCallback(async () => {
